@@ -1,6 +1,7 @@
 /* Playing together. The host's browser runs the world. Friends send what they press and get back
    what is around them. Everything here sits on top of the single player game. */
 (()=>{
+let snapEvery=.066; // the public server sends a little less often, to stay within a small machine
 let ws=null,role=null,code='',myName='',joinedSeat=0,sendClock=0,worldClock=0,beat=0,ticker=null;
 const MOST_SEEN=1700;
 const css=document.createElement('style');
@@ -30,7 +31,7 @@ function showTag(){
   show('netTag',!!code);
   if(!code)return;
   const n=role==='host'?seats.filter(Boolean).length:0;
-  tag.textContent=role==='host'?`Code ${code} · ${n} friend${n===1?'':'s'} here · tap to copy invite link`:`In game ${code}`;
+  tag.textContent=role==='host'?`Code ${code} · ${n} friend${n===1?'':'s'} here · tap to copy invite link`:(code==='PUBLIC'?'Public world':`In game ${code}`)+(ping?` · ping ${Math.round(ping)} ms`:'');
 }
 tag.onclick=()=>{if(role==='host')navigator.clipboard?.writeText(link()).then(()=>toast('Invite link copied. Send it to your friend.'),()=>toast(link(),12000))};
 
@@ -52,6 +53,7 @@ function stop(){
 
 /* ---------- hosting ---------- */
 function startHost(){
+
   name();$('netGo').disabled=true;note('Opening a game…');
   connect({t:'host'},m=>{
     if(m.t==='room'){
@@ -61,7 +63,7 @@ function startHost(){
       // a hidden tab gets no animation frames, so a worker keeps the world moving for your friends
       ticker=new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),50)'],{type:'text/javascript'})));
       let last=performance.now();
-      ticker.onmessage=()=>{const now=performance.now(),dt=Math.min(.1,(now-last)/1000);last=now;if(document.hidden)hostStep(dt)};
+      ticker.onmessage=()=>{const now=performance.now(),dt=Math.min(.15,(now-last)/1000);last=now;if(document.hidden)hostStep(dt)};
     }else if(m.t==='left'){const s=seats[m.id];if(s){free(s);seats[m.id]=undefined;toast(`${s.name} left the game.`);showTag()}}
     else if(m.t==='error'){note(m.why);stop()}
   },t=>{const i=t.indexOf('\n'),id=+t.slice(0,i);fromGuest(id,JSON.parse(t.slice(i+1)))});
@@ -86,6 +88,9 @@ let acting=null;
 const ownToast=toast,ownSfx=sfx;
 toast=(t,ms)=>acting?acting.msgs.push([t,ms]):ownToast(t,ms);
 sfx=n=>acting?acting.sounds.push(n):ownSfx(n);
+function earnedParts(g){
+  for(const[part,need]of[['tails','p_flag'],['paddles','p_paddle'],['cilia','p_cilia'],['spikes','p_spike'],['strands','p_strand'],['organelles','p_vac']])if(!has(g,need))g[part]=[];
+}
 /* a friend's drawing arrives as data, so check it is a sensible cell before using it */
 function goodCell(g){
   const num=Number.isFinite,list=v=>Array.isArray(v)&&v.length<400;
@@ -94,30 +99,41 @@ function goodCell(g){
 }
 function spawn(id,m){
   if(seats[id]||!goodCell(m.g)||!player)return;
-  const who=clean(m.name)||'Friend',g={...m.g,tech:[],types:[]};delete g.sec;delete g.tip;g.body=[];
+  const who=clean(m.name)||'Friend',g={...m.g,tech:[],types:[]};delete g.sec;delete g.tip;delete g.sym;g.body=[];earnedParts(g);
   const genus=tidy(String(m.names?.[0]||''),true)||genusName(g);
   let ep=tidy(String(m.names?.[1]||''))||epithetName(g);if(taken(genus,ep))ep='';
   const sp=newSpecies(g,null,genus,ep);
-  const a=rnd(TAU),x=mod(player.x+Math.cos(a)*260),y=mod(player.y+Math.sin(a)*260);
+  const a=rnd(TAU),far=player.ghost?rnd(200,1100):260,x=mod(player.x+Math.cos(a)*far),y=mod(player.y+Math.sin(a)*far);
   const cell=makeCell(g,x,y,sp.id,{seat:id,pname:who,energy:50,amino:2,life:LIFE,safe:8,gen:1});
   for(let i=0;i<30;i++){const b=rnd(TAU),d=rnd(60,380);foods.push(makeFood(i%5<3?0:1,mod(x+Math.cos(b)*d),mod(y+Math.sin(b)*d)))}
-  seats[id]={id,name:who,cell,dna:0,gen:1,input:[0,0,0],view:1100,msgs:[],sounds:[],seen:new Map(),sent:0};
+  seats[id]={id,name:who,cell,dna:20,n:0,ack:0,gen:1,input:[0,0,0],view:1100,msgs:[],sounds:[],seen:new Map(),sent:0};
   to(id,{t:'welcome',seat:id});
   toast(`${who} joined, as ${sp.name}.`,6000);showTag();
   seats[id].msgs.push(['You are in. Eat sugar and amino acids. Your friend can see you as “'+who+'”.',7000]);
 }
 function fromGuest(id,m){
   if(m.t==='spawn')return spawn(id,m);
-  const s=seats[id];if(!s)return;
+  const s=seats[id];
+  if(m.t==='ping')return to(id,{t:'pong',n:+m.n||0});
+  if(!s)return;
+  if(m.ack)s.ack=+m.ack;
   if(m.t==='in'){
     const n=v=>Number.isFinite(v)?clamp(v,-1,1):0;
     s.input=[n(m.k?.[0]),n(m.k?.[1]),Math.max(0,n(m.k?.[2]))];s.cell.away=!!m.away;s.view=clamp(+m.view||1100,600,MOST_SEEN);
   }else if(m.t==='split')as(s,()=>split(!!m.stick));
   else if(m.t==='buy'){const node=nodeOf(m.id);if(node)as(s,()=>buy(node))}
-  else if(m.t==='types'&&Array.isArray(m.types)&&m.types.length<=3&&JSON.stringify(m.types).length<4000)as(s,()=>{typesWas=JSON.stringify(player.g.types||[]);setTypes(m.types);applyTypes()});
+  else if(m.t==='sym'&&Array.isArray(m.list))as(s,()=>{ // only the name and speciality of an organelle may be changed
+    setSym((player.g.sym||[]).map((y,i)=>{const w=m.list[i]||{},traits={};let left=2;
+      for(const[k]of TRAITS){const v=Math.max(0,Math.min(left,w.traits?.[k]|0));if(v){traits[k]=v;left-=v}}
+      return{...y,name:clean(w.name)||y.name,traits}}));
+  });
+  else if(m.t==='dropsym')as(s,()=>dropSym(m.i|0));
+  else if(m.t==='types'&&Array.isArray(m.types)&&m.types.length<=MAXTYPES&&JSON.stringify(m.types).length<6000)as(s,()=>{typesWas=JSON.stringify(player.g.types||[]);setTypes(m.types);applyTypes()});
   else if(m.t==='evolve'&&goodCell(m.g))as(s,()=>{
     if(!canEvolve())return toast('Not enough saved up to evolve any more. Fill up and try again.');
     const g={...m.g,tech:[...owned],types:player.g.types||[],sec:player.g.sec};if(!g.sec)delete g.sec;
+    delete g.sym;if(player.g.sym)g.sym=player.g.sym;
+    earnedParts(g);
     const names=[tidy(String(m.names?.[0]||''),true)||genusName(g),tidy(String(m.names?.[1]||''))||epithetName(g)];
     evolveCore(g,names);
   });
@@ -126,23 +142,23 @@ const to=(id,m)=>{if(ws?.readyState===1&&ws.bufferedAmount<2e6)ws.send(id+'\n'+J
 /* every distinct body gets a number, and each friend is sent it once */
 const gids=new WeakMap();let nextG=1,nextC=1,nextF=1;
 function gid(g){
-  const sig=[g.tech,g.body.length,g.sec,g.tip,JSON.stringify(g.types||0)].join('|');let e=gids.get(g);
+  const sig=[g.tech,g.body.length,g.sec,g.tip,JSON.stringify(g.types||0),JSON.stringify(g.sym||0)].join('|');let e=gids.get(g);
   if(!e||e.sig!==sig)gids.set(g,e={id:nextG++,sig});
   return e.id;
 }
-const FIELDS=['x','y','vx','vy','dir','phase','sp','energy','amino','age','life','hp','pulse','hurt','safe','sister','owner','seat','pname','lostN','N','S','P','O2','CO2','H','slow'];
+const FIELDS=['x','y','vx','vy','dir','phase','sp','energy','atp','amino','age','life','hp','pulse','hurt','safe','sister','owner','seat','pname','lostN','N','S','P','O2','CO2','H','slow','shrink'];
 const r1=v=>typeof v==='number'?Math.round(v*100)/100:v;
 function snapshot(s,full){
   const me=s.cell,genes={},near=(o,r)=>Math.abs(wrap(o.x-me.x))<r&&Math.abs(wrap(o.y-me.y))<r;
   const know=g=>{const id=gid(g);if(!s.seen.has(id)){s.seen.set(id,1);genes[id]=g}return id};
-  const list=cells.filter(c=>c===me||c.seat!==undefined||c.owner===s.id&&c.sister||near(c,s.view+c.st.extent)).map(c=>{
+  const list=cells.filter(c=>!c.ghost).filter(c=>c===me||c.seat!==undefined||c.owner===s.id&&c.sister||near(c,s.view+c.st.extent)).map(c=>{
     c.nid??=nextC++;const o={i:c.nid,g:know(c.g)};
     for(const k of FIELDS)if(c[k]!==undefined)o[k]=r1(c[k]);
-    for(const k of['wounds','cut','lost'])if(c[k]?.length)o[k]=c[k];
+    for(const k of['wounds','cut','lost','meals'])if(c[k]?.length)o[k]=c[k];
     return o});
-  const food=!(full||beat%2)?null:foods.filter(f=>near(f,s.view)).map(f=>{f.nid??=nextF++;return[f.nid,Math.round(f.x),Math.round(f.y),f.type,f.hue,Math.round(f.vx),Math.round(f.vy),r1(f.a)]});
-  const m={t:'s',me:(me.nid??=nextC++),dna:s.dna,gen:s.gen,time:Math.round(time),cells:list};
-  if(full||beat%2)m.food=food; // food drifts steadily, so it need not be sent as often
+  const food=!(full||!(beat%3))?null:foods.filter(f=>near(f,s.view)).map(f=>{f.nid??=nextF++;return[f.nid,Math.round(f.x),Math.round(f.y),f.type,f.hue,Math.round(f.vx),Math.round(f.vy),r1(f.a)]});
+  const m={t:'s',n:++s.n,me:(me.nid??=nextC++),dna:s.dna,gen:s.gen,time:Math.round(time),cells:list};
+  if(food)m.food=food; // food drifts steadily, so it need not be sent as often
   if(full){
     m.vents=vents;m.suns=suns;
     m.species=species.map(x=>[x.id,x.name,x.genus,x.parent,Math.round(x.born),x.count,x.peak,know(x.look||x.genome)]);
@@ -154,29 +170,30 @@ function snapshot(s,full){
 }
 function hostStep(dt){
   if(!player||!species.length)return;
-  player.seat=0;player.away=paused||mode!=='play'; // pausing or drawing only stops your own cell
-  update(dt);
+  player.seat=0;player.away=!!player.ghost||paused||mode!=='play'; // pausing or drawing only stops your own cell
+  advance(dt);
   for(const s of seats){
     if(!s)continue;const c=s.cell;
     if(c.away)continue;
-    if(c.hp<=0)as(s,()=>playerDies('You were killed!'));
+    if(c.hp<=0)as(s,()=>playerDies(c.absorbed?'A bigger cell absorbed you.':'You were killed!'));
     else if(c.age>=c.life)as(s,()=>playerDies('You died of old age.'));
     else if(c.age>c.life-35&&c.age-dt<=c.life-35)s.msgs.push(['You are getting old. Split or evolve to become young again.',6000]);
   }
   sendClock+=dt;worldClock+=dt;
-  if(sendClock>=.09){
+  if(sendClock>=snapEvery){
     beat++;
     for(const s of seats)if(s&&s.nsp!==species.length)s.sent=0; // a new species: send the list at once
     sendClock=0;const full=worldClock>=2;if(full)worldClock=0;
-    for(const s of seats)if(s&&ws?.bufferedAmount<1e6){const all=full||!s.sent++;if(all)s.nsp=species.length;to(s.id,snapshot(s,all))}
+    // if a friend has fallen behind, skip a picture for them: a queue of old pictures is what makes lag grow
+    for(const s of seats)if(s&&ws?.bufferedAmount<2e5&&(s.n-s.ack<9||full)){const all=full||!s.sent++;if(all)s.nsp=species.length;to(s.id,snapshot(s,all))}
   }
 }
 
 /* ---------- joining ---------- */
 let genes=new Map(),byId=new Map(),grains=new Map(),drawn=null;
-function startJoin(){
-  const wanted=$('netCode').value.toUpperCase().replace(/[^A-Z]/g,'');
-  name();if(wanted.length!==4)return note('Type the 4 letter code your friend sees.');
+function startJoin(open){
+  const wanted=open==='PUBLIC'?open:$('netCode').value.toUpperCase().replace(/[^A-Z]/g,'');
+  name();if(wanted!=='PUBLIC'&&wanted.length!==4)return note('Type the 4 letter code your friend sees.');
   $('netGo').disabled=true;note('Looking for that game…');
   stop();role='joining';
   connect({t:'join',code:wanted},m=>{
@@ -191,9 +208,11 @@ function leftGame(why){
   player=null;species=[];cells=[];foods=[];parked=null;evolving=false;showMenu();$('mInfo').textContent=why;
 }
 function fromHost(m){
-  if(m.t==='welcome'){role='guest';joinedSeat=m.seat;showTag();return}
+  if(m.t==='welcome'){role='guest';joinedSeat=m.seat;lastSeen=0;ping=0;showTag();return}
+  if(m.t==='pong'){const d=performance.now()-m.n;ping=ping?ping*.7+d*.3:d;showTag();return}
   if(m.t!=='s'||role!=='guest')return;
   if(m.genes)for(const id in m.genes)genes.set(+id,m.genes[id]);
+  lastSeen=m.n||0;
   const fresh=new Map();
   for(const o of m.cells){
     const g=genes.get(o.g);if(!g)continue;
@@ -201,7 +220,7 @@ function fromHost(m){
     if(!c)c={g,st:stats(g),x,y,dir,phase:o.phase,pulse:0};
     else if(c.g!==g){c.g=g;c.st=stats(g)}
     for(const k of FIELDS)if(!['x','y','dir','phase','pulse'].includes(k))c[k]=o[k];
-    for(const k of['wounds','cut','lost'])c[k]=o[k]||[];
+    for(const k of['wounds','cut','lost','meals'])c[k]=o[k]||[];
     c.aim={x,y,dir};c.pulse=Math.max(c.pulse||0,o.pulse||0);
     fresh.set(o.i,c);
   }
@@ -218,27 +237,40 @@ function fromHost(m){
   for(const[t,ms]of m.msgs||[])toast(t,ms);
   for(const n of m.sounds||[])sfx(n);
 }
-/* between messages, carry everything along the way it was going */
+/* between messages, carry everything along the way it was going. Your own cell answers your keys at
+   once, and is eased towards where the host says it is */
+let lastSeen=0,ping=0,pingClock=0,sent='',mine={vx:0,vy:0};
+function steer(){
+  let ix=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),iy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0),mag=Math.min(1,Math.hypot(ix,iy));
+  if(!mag&&pointer.on){ix=pointer.x-W/2;iy=pointer.y-H/2;mag=clamp((Math.hypot(ix,iy)-12)/110,0,1)}
+  const len=Math.hypot(ix,iy)||1;return[r1(ix/len),r1(iy/len),r1(mag)];
+}
 function guestStep(dt,t){
-  const ease=1-Math.exp(-dt*10);
+  const ease=1-Math.exp(-dt*10),k=steer(),still=paused||mode!=='play';
   for(const c of cells){
     const a=c.aim;a.x=mod(a.x+c.vx*dt);a.y=mod(a.y+c.vy*dt);
-    const dx=wrap(a.x-c.x),dy=wrap(a.y-c.y);
-    if(Math.hypot(dx,dy)>250){c.x=a.x;c.y=a.y}else{c.x=mod(c.x+c.vx*dt+(dx-c.vx*dt)*ease);c.y=mod(c.y+c.vy*dt+(dy-c.vy*dt)*ease)}
-    c.dir+=Math.atan2(Math.sin(a.dir-c.dir),Math.cos(a.dir-c.dir))*ease;
+    const dx=wrap(a.x-c.x),dy=wrap(a.y-c.y),own=c===player&&!still&&!c.shrink;
+    if(Math.hypot(dx,dy)>250){c.x=a.x;c.y=a.y}
+    else if(own){
+      const sp=c.st.speed*(c.slow??1)*(c.atp<=0?.45:1)*1.15,e=1-Math.exp(-dt*3.2),lead=Math.min(.25,ping/2000+.04),fix=Math.min(1,dt*2.5);
+      mine.vx+=(k[0]*k[2]*sp-mine.vx)*e;mine.vy+=(k[1]*k[2]*sp-mine.vy)*e;
+      c.x=mod(c.x+mine.vx*dt+wrap(a.x+c.vx*lead-c.x)*fix);c.y=mod(c.y+mine.vy*dt+wrap(a.y+c.vy*lead-c.y)*fix);
+    }else{c.x=mod(c.x+c.vx*dt+(dx-c.vx*dt)*ease);c.y=mod(c.y+c.vy*dt+(dy-c.vy*dt)*ease)}
+    const face=own&&Math.hypot(mine.vx,mine.vy)>8?Math.atan2(mine.vy,mine.vx):a.dir;
+    c.dir+=Math.atan2(Math.sin(face-c.dir),Math.cos(face-c.dir))*ease;
     c.phase+=dt*(2+Math.hypot(c.vx,c.vy)*.06);c.pulse=Math.max(0,c.pulse-dt*1.6);
   }
   for(const f of foods){f.x=mod(f.x+f.vx*dt);f.y=mod(f.y+f.vy*dt);f.a+=f.spin*dt}
   for(const v of vents){v.x=mod(v.x+v.vx*dt);v.y=mod(v.y+v.vy*dt)}
   for(const b of bursts){b.x+=b.vx*dt;b.y+=b.vy*dt;b.vx*=.95;b.vy*=.95;b.life-=dt}
   bursts=bursts.filter(b=>b.life>0);
-  sendClock+=dt;
-  if(sendClock>=.066){
-    sendClock=0;
-    let ix=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0),iy=(keys.s||keys.arrowdown?1:0)-(keys.w||keys.arrowup?1:0),mag=Math.min(1,Math.hypot(ix,iy));
-    if(!mag&&pointer.on){ix=pointer.x-W/2;iy=pointer.y-H/2;mag=clamp((Math.hypot(ix,iy)-12)/110,0,1)}
-    const len=Math.hypot(ix,iy)||1;
-    tell({t:'in',k:[r1(ix/len),r1(iy/len),r1(mag)],away:paused||mode!=='play',view:Math.round(Math.max(W,H)/2/(zoom||1)+260)});
+  sendClock+=dt;pingClock-=dt;
+  if(pingClock<=0){pingClock=2;tell({t:'ping',n:performance.now()})}
+  // a change of direction is sent at once, otherwise twenty times a second
+  const now=k.join()+still;
+  if(sendClock>=.05||now!==sent&&sendClock>=.016){
+    sendClock=0;sent=now;
+    tell({t:'in',k,away:still,ack:lastSeen,view:Math.round(Math.max(W,H)/2/(zoom||1)+260)});
   }
 }
 const tell=m=>{if(ws?.readyState===1)ws.send(JSON.stringify(m))};
@@ -252,10 +284,12 @@ window.netFrame=(dt,t)=>{
   hudClock+=dt;if(hudClock>.2&&mode==='play'){hudClock=0;hud()}
   return true;
 };
-const own={split,buy,setTypes,applyTypes,finishEvolve,showMenu,loadWorld,writeSlot,pauseGame};
+const own={setSym,dropSym,split,buy,setTypes,applyTypes,finishEvolve,showMenu,loadWorld,writeSlot,pauseGame};
 split=stick=>{if(role==='guest'&&!acting){if(mode==='play'&&!paused)tell({t:'split',stick:!!stick})}else own.split(stick)};
 buy=node=>role==='guest'?tell({t:'buy',id:node[0]}):own.buy(node);
 applyTypes=()=>role==='guest'?tell({t:'types',types:player.g.types||[]}):own.applyTypes();
+setSym=list=>{own.setSym(list);if(role==='guest'&&!acting)tell({t:'sym',list})};
+dropSym=i=>role==='guest'&&!acting?tell({t:'dropsym',i}):own.dropSym(i);
 finishEvolve=()=>{
   if(role!=='guest')return own.finishEvolve();
   const g=genomeFromDraft(),names=chosenNames(g);tell({t:'evolve',g,names});closeLab();
@@ -290,6 +324,24 @@ function invite(){
 }
 hostPause.onclick=invite;
 joinMenu.onclick=()=>panel('Join a friend','Type the code from your friend’s screen.','Join',true,startJoin);
+// a world that is always open, run by the website itself: no code needed
+const publicMenu=add($('mSettings'),'mPublic','Public world');
+publicMenu.onclick=()=>panel('Public world','A shared world that is always open. No code needed. Up to 12 players.','Join',false,()=>startJoin('PUBLIC'));
+/* the website's server uses these to run that world itself */
+globalThis.netServer={
+  start(send){
+    role='host';code='PUBLIC';ws={readyState:1,bufferedAmount:0,send,close(){}};seats=[];
+    species=[];cells=[];foods=[];bursts=[];scraps=[];gen=1;time=0;owned=[];dna=0;makeHabitat();
+    const blank={shape:Array(N).fill(1),hue:200,hue2:240,sat:80,sat2:80,lit:60,lit2:55,tails:[],paddles:[],cilia:[],spikes:[],strands:[],organelles:[],body:[],nucleus:{x:0,y:0,r:.25},size:13,tech:[],pattern:0};
+    player=makeCell(blank,WORLD/2,WORLD/2,newSpecies(blank,null).id,{}); // an unseen stand-in: the world needs a player, but no cell lives here until someone joins
+    Object.assign(player,{ghost:true,away:true,seat:0,pname:''});
+    for(let i=0;i<MAXFOOD*.9;i++)foods.push(makeFood());
+    mode='play';paused=false;wildCap=32;stepSize=1/12;snapEvery=.1;
+  },
+  step:hostStep,
+  message:fromGuest,
+  left(id){const s=seats[id];if(s){free(s);seats[id]=undefined}},
+};
 const asked=new URLSearchParams(location.search).get('join');
 if(asked){joinMenu.onclick();$('netCode').value=asked.toUpperCase().slice(0,4)}
 addEventListener('keydown',e=>{if(e.key==='Escape'&&shown('netBox')){e.stopImmediatePropagation();$('netBack').click()}},true);

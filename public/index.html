@@ -39,7 +39,7 @@ button:disabled{opacity:.4;cursor:default}
 </style>
 <div id="lab">
   <h1 id="title">PRIMORDIA</h1>
-  <p id="tip">Draw the outline of your first cell in one stroke. Then add a nucleus, tails and organelles.</p>
+  <p id="tip">Draw the outline of your first cell in one stroke. You start as a simple bacterium. Everything else is unlocked in the tech tree.</p>
   <canvas id="pad" width="600" height="600"></canvas>
   <div class="row" id="symRow"><span class="colLabel">Symmetry</span><button data-sym="off" class="on">Off</button><button data-sym="mirror">Mirror</button><button data-sym="radial">Radial</button><button id="even" title="Copy one side of the whole cell onto the other">Make symmetrical</button><button id="wholeBtn" class="hide">Zoom in to draw</button><span id="arms" class="hide"><button id="armsLess" aria-label="fewer arms">−</button> <b id="armsN">6</b> <button id="armsMore" aria-label="more arms">+</button></span></div>
   <div class="row" id="tools">
@@ -183,7 +183,7 @@ body.micro #map{filter:grayscale(.92) brightness(1.15);opacity:.8}
 
 <script>
 "use strict";
-const $=id=>document.getElementById(id),TAU=Math.PI*2,N=48,WORLD=3600;
+const $=id=>document.getElementById(id),TAU=Math.PI*2,N=48,WORLD=5400;
 const rnd=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 const wrap=d=>((d+WORLD/2)%WORLD+WORLD)%WORLD-WORLD/2;
@@ -193,35 +193,52 @@ const hsl=(h,s,l,a=1)=>`hsla(${h},${s}%,${l}%,${a})`;
 /* ---------- tech tree ---------- */
 // id, name, branch, cost, needs (any one of), description, colour
 const TECH=[
-  ['p_cilia','Cilia','Body parts',15,[],'Draw beating hairs along your membrane the next time you evolve.'],
+  ['genome','Chromosome packing','Cell foundations',12,[],'Tidier DNA. Live 15% longer. First step towards a nucleus.'],
+  ['endo','Internal membranes','Cell foundations',16,['genome'],'Folded membranes inside: 10% more from every bite.'],
+  ['p_nucleus','Nucleus','Cell foundations',24,['endo'],'Draw a nucleus next time you evolve. Live longer, earn 5 more DNA per evolution and keep 2 more organelles.'],
+  ['cyto','Cytoskeleton','Cell foundations',10,[],'Protein scaffolding. Take 10% less damage.'],
+  ['phago','Engulfing','Cell foundations',15,['cyto'],'A useful cell you absorb can live on inside you as an organelle.'],
+  ['micro','Microtubules','Cell foundations',16,['p_nucleus'],'Stiff tubes that cilia are built from. Swim 5% faster.'],
+  ['motor','Motor proteins','Movement',8,[],'Tiny protein motors. Swim 6% faster. First step towards a flagellum.'],
+  ['p_flag','Flagellum','Movement',12,['motor'],'Draw flagella the next time you evolve.'],
+  ['wall','Wall proteins','Combat',10,[],'Tougher surface: take 8% less damage. Needed for spikes and armour.'],
+  ['slime','Sticky coat','Body parts',10,[],'A sugary coat: 5% more storage. Needed for protein strands.'],
+  ['p_vac','Vacuoles','Feeding',10,['endo'],'Storage bubbles: 10% more storage. Draw organelles the next time you evolve.'],
+  ['porph','Pigment rings','Photosynthesis',8,[],'Porphyrins, the parent of every chlorophyll. 5% more from every bite.'],
+  ['chl','Chlorophyll','Photosynthesis',12,['porph'],'On the way to green or red. 5% more storage.'],
+  ['thyl','Light membranes','Photosynthesis',14,['chl'],'Flat sheets to hold chlorophyll. Needed for green chloroplasts.'],
+  ['bilin','Phycobilins','Photosynthesis',14,['chl'],'Red accessory pigments. Needed for red chloroplasts.'],
+  ['bchl','Bacteriochlorophyll','Photosynthesis',12,['porph'],'The pigment of purple bacteria. Needed for purple membranes.'],
+  ['etc','Electron chain','Metabolism',12,[],'Passes electrons along a membrane. Holds 15% more energy. Needed for respiration and chemosynthesis.'],
+  ['p_cilia','Cilia','Body parts',15,['micro'],'Draw beating hairs along your membrane the next time you evolve.'],
   ['p_paddle','Cirrus','Body parts',25,['p_cilia'],'Fused tufts of cilia that push you along. Draw them the next time you evolve.'],
-  ['p_spike','Spikes','Body parts',20,[],'Draw spikes that stab other species, the next time you evolve.'],
-  ['p_strand','Protein strands','Body parts',30,[],'Draw sticky strands, so that cells can stick to you and build a body.'],
+  ['p_spike','Spikes','Body parts',18,['wall'],'Draw spikes that stab other species, the next time you evolve.'],
+  ['p_strand','Protein strands','Body parts',25,['slime'],'Draw sticky strands, so that cells can stick to you and build a body.'],
   ['p_tube','Tubes','Body parts',30,['p_strand'],'Draw connected cells and plumb them in with tubes.'],
-  ['flag1','Flagella speed I','Movement',15,[],'Flagella push 35% harder and beat faster.'],
+  ['flag1','Flagella speed I','Movement',15,['p_flag'],'Flagella push 35% harder and beat faster.'],
   ['flag2','Flagella speed II','Movement',30,['flag1'],'Another 35% flagella thrust.'],
   ['flag3','Flagella speed III','Movement',55,['flag2'],'Another 35% flagella thrust.'],
   ['sense1','Chemotaxis','Movement',20,[],'Sisters and descendants smell food from further away.'],
   ['recept','Chemoreceptors','Senses',12,[],'A patch of receptors at the front. In the microscope view it shows the chemical clouds in colour and names them.','#7dffd0'],
+  ['photo','Photosensors','Senses',12,[],'An eyespot that senses light. It points you to the nearest sunlit water, and in the microscope view it shows where the light falls.','#ff8a3c'],
   ['spike1','Spike damage I','Combat',15,[],'Spikes hit 40% harder.'],
   ['spike2','Spike damage II','Combat',30,['spike1'],'Another 40% spike damage.'],
   ['spike3','Spike damage III','Combat',55,['spike2'],'Another 40% spike damage.'],
-  ['ff','Friendly fire','Combat',20,[],'Your spikes can hurt your own species. Sister cells are never harmed.'],
-  ['armor1','Thick wall','Combat',20,[],'Take 20% less damage.'],
+  ['armor1','Thick wall','Combat',20,['wall'],'Take 20% less damage.'],
   ['armor2','Armoured wall','Combat',40,['armor1'],'Take another 20% less damage.'],
   ['digest1','Enzymes I','Feeding',15,[],'15% more from every bite.'],
   ['digest2','Enzymes II','Feeding',35,['digest1'],'Another 15% from every bite.'],
-  ['green','Green chloroplasts','Photosynthesis',20,[],'Chlorophyll. Needs CO₂. Very strong in sunlit patches, weak elsewhere. Choose one pigment.','#4fe06a'],
-  ['red','Red chloroplasts','Photosynthesis',20,[],'Phycoerythrin, as in red algae. Needs CO₂. Steady everywhere, even in dim water. Choose one pigment.','#ff5468'],
-  ['purple','Purple membranes','Photosynthesis',20,[],'As in purple bacteria. Needs CO₂ plus hydrogen, sulfide or iron. Strongest in dim water. Choose one pigment.','#b366ff'],
+  ['green','Green chloroplasts','Photosynthesis',20,['thyl'],'Chlorophyll. Needs CO₂. Very strong in sunlit patches, weak elsewhere. Choose one pigment.','#4fe06a'],
+  ['red','Red chloroplasts','Photosynthesis',20,['bilin'],'Phycoerythrin, as in red algae. Needs CO₂. Steady everywhere, even in dim water. Choose one pigment.','#ff5468'],
+  ['purple','Purple membranes','Photosynthesis',20,['bchl'],'As in purple bacteria. Needs CO₂ plus hydrogen, sulfide or iron. Strongest in dim water. Choose one pigment.','#b366ff'],
   ['light2','Antenna complexes','Photosynthesis',40,['green','red','purple'],'50% more sugar from light.'],
-  ['sulfur','Sulfur oxidiser','Chemosynthesis',20,[],'Make sugar in sulfide clouds.','#ffe24a'],
-  ['hydrogen','Hydrogen oxidiser','Chemosynthesis',20,[],'Make sugar in hydrogen clouds.','#7fe8ff'],
-  ['iron','Iron oxidiser','Chemosynthesis',20,[],'Make sugar in iron clouds.','#e07a35'],
-  ['ammonia','Ammonia oxidiser','Chemosynthesis',20,[],'Make sugar in ammonia clouds.','#8fa8ff'],
-  ['nitrite','Nitrite oxidiser','Chemosynthesis',20,[],'Make sugar in nitrite clouds.','#ff9ad5'],
-  ['methano','Methanogen','Chemosynthesis',25,[],'Makes methane from CO₂ and hydrogen in carbon dioxide and hydrogen clouds.','#d8f5d0'],
-  ['methox','Methane eater','Chemosynthesis',25,[],'Burns methane in methane clouds.','#35d6b0'],
+  ['sulfur','Sulfur oxidiser','Chemosynthesis',20,['etc'],'Make sugar in sulfide clouds.','#ffe24a'],
+  ['hydrogen','Hydrogen oxidiser','Chemosynthesis',20,['etc'],'Make sugar in hydrogen clouds.','#7fe8ff'],
+  ['iron','Iron oxidiser','Chemosynthesis',20,['etc'],'Make sugar in iron clouds.','#e07a35'],
+  ['ammonia','Ammonia oxidiser','Chemosynthesis',20,['etc'],'Make sugar in ammonia clouds.','#8fa8ff'],
+  ['nitrite','Nitrite oxidiser','Chemosynthesis',20,['etc'],'Make sugar in nitrite clouds.','#ff9ad5'],
+  ['methano','Methanogen','Chemosynthesis',25,['etc'],'Makes methane from CO₂ and hydrogen in carbon dioxide and hydrogen clouds.','#d8f5d0'],
+  ['methox','Methane eater','Chemosynthesis',25,['etc'],'Burns methane in methane clouds.','#35d6b0'],
   ['nh3','Ammonium uptake','Nutrient uptake',15,[],'Take in nitrogen from ammonia clouds.'],
   ['no2','Nitrite reductase','Nutrient uptake',20,[],'Take in nitrogen from nitrite clouds.'],
   ['no3','Nitrate reductase','Nutrient uptake',20,[],'Take in nitrogen from nitrate clouds.'],
@@ -234,8 +251,8 @@ const TECH=[
   ['aaPyr','Pyruvate family','Amino acids',20,['nh3','no2','no3','n2'],'Alanine, valine, leucine.'],
   ['aaAro','Aromatic family','Amino acids',30,['aaPyr'],'Phenylalanine, tyrosine, tryptophan.'],
   ['aaHis','Histidine pathway','Amino acids',30,['aaGlu'],'Histidine.'],
-  ['aerobic','Aerobic respiration','Metabolism',15,[],'Burn sugar with dissolved oxygen: each sugar gives twice the energy and releases CO\u2082. Oxygen comes from oxygen clouds or your own green or red photosynthesis.','#8fd8ff'],
-  ['spec','Specialization','Multicellular',40,[],'Opens Cell types (C): design your own kinds of body cell.','#ffc3ec'],
+  ['aerobic','Aerobic respiration','Metabolism',15,['etc'],'Burn sugar with dissolved oxygen: each sugar gives twice the energy and releases CO\u2082. Oxygen comes from oxygen clouds or your own green or red photosynthesis.','#8fd8ff'],
+  ['spec','Specialization','Multicellular',35,['p_nucleus'],'Opens Cell types (C): design your own kinds of body cell.','#ffc3ec'],
   ['chemo2','Dense chemosomes','Chemosynthesis',45,['sulfur','hydrogen','iron','ammonia','nitrite','methano','methox'],'50% more sugar from chemical clouds.']];
 const PIGMENTS=['green','red','purple'],CHEMOS=['sulfur','hydrogen','iron','ammonia','nitrite','methano','methox'];
 const CLOUDS=[...CHEMOS,'nitrate','nitrogen','sulfate','phosphate','co2'];
@@ -247,22 +264,26 @@ const cloudColour=t=>COLOURS[t]||nodeOf(t)[6];
 const UPTAKE={N:{nh3:'ammonia',no2:'nitrite',no3:'nitrate',n2:'nitrogen'},S:{sup:['sulfate','sulfur']},P:{pup:'phosphate'}};
 /* how many of the 20 amino acids this genome can build */
 function aaCount(g,c){ // with a cell, count only what its sulfur and phosphate stores allow right now
-  if(!g.tech?.length)return 0;
+  if(!g.tech?.length&&!g.sym?.length)return 0;
   const s=has(g,'sup')&&(!c||c.S>0),p=has(g,'pup')&&(!c||c.P>0);
   return (has(g,'aaGlu')?4:0)+(has(g,'aaAsp')?(s?6:5):0)+(has(g,'aaSer')?(s?3:2):0)+(has(g,'aaPyr')?3:0)+(has(g,'aaAro')&&p?3:0)+(has(g,'aaHis')&&p?1:0);
 }
 const CLOUD_NAMES={oxygen:'Dissolved oxygen',co2:'Carbon dioxide cloud',sulfur:'Sulfide cloud',hydrogen:'Hydrogen cloud',iron:'Iron cloud',ammonia:'Ammonia cloud',nitrite:'Nitrite cloud',methano:'CO₂ and H₂ cloud',methox:'Methane cloud',nitrate:'Nitrate cloud',nitrogen:'Nitrogen cloud',sulfate:'Sulfate cloud',phosphate:'Phosphate cloud'};
 const FORMULA={oxygen:'O₂',co2:'CO₂',sulfur:'H₂S',hydrogen:'H₂',iron:'Fe²⁺',ammonia:'NH₃',nitrite:'NO₂⁻',methano:'CO₂',methox:'CH₄',nitrate:'NO₃⁻',nitrogen:'N₂',sulfate:'SO₄²⁻',phosphate:'PO₄³⁻'};
 const nodeOf=id=>TECH.find(t=>t[0]===id);
-const has=(g,id)=>!!g.tech&&g.tech.includes(id);
+const has=(g,id)=>!!g.tech&&g.tech.includes(id)||!!g.sym&&g.sym.some(y=>y.gives.includes(id));
+/* every step you take makes the next one dearer */
+const priceOf=(node,tech)=>Math.round(node[3]*(1+.1*tech.length));
+const lifeK=g=>(has(g,'genome')?1.15:1)*(has(g,'p_nucleus')?1.15:1)*(1+.04*effect(g,'life'));
+const toughK=g=>(has(g,'cyto')?.9:1)*(has(g,'wall')?.92:1);
 const lvl=(g,prefix)=>g.tech?g.tech.filter(t=>t.startsWith(prefix)).length:0;
 const open=(tech,[id,,,,needs])=>!tech.includes(id)&&(!needs.length||needs.some(n=>tech.includes(n)))&&!(PIGMENTS.includes(id)&&PIGMENTS.some(p=>tech.includes(p)));
 let owned=[],dna=0,vents=[],suns=[];
 function buy(node){
-  const[id,name,,cost]=node;if(!open(owned,node)||dna<cost)return;
+  const[id,name]=node,cost=priceOf(node,owned);if(!open(owned,node)||dna<cost)return;
   dna-=cost;sfx('unlock');owned=[...owned,id];
   const movers=[player,...sisters().filter(c=>c.sp===player.sp)];
-  for(const c of movers){c.g.tech=[...owned];c.g.body=[...c.g.body];c.st=stats(c.g)}
+  for(const c of movers){c.g.tech=[...owned];c.g.body=[...c.g.body];c.st=stats(c.g);if(human(c))c.life=Math.round(LIFE*lifeK(c.g))}
   const split=id!=='ff'&&!id.startsWith('p_')&&diverge(movers);
   drawTech();hud();toast(`${name} unlocked.`+(split?` You are now ${species[player.sp].name}.`:''));
 }
@@ -271,10 +292,10 @@ function drawTech(){
   $('branches').replaceChildren(...[...new Set(TECH.map(t=>t[2]))].map(branch=>{
     const col=document.createElement('div');col.className='branch';col.appendChild(Object.assign(document.createElement('h3'),{textContent:branch}));
     for(const node of TECH.filter(t=>t[2]===branch)){
-      const[id,name,,cost,needs,desc,colour]=node,b=document.createElement('button'),got=owned.includes(id);
+      const[id,name,,,needs,desc,colour]=node,cost=priceOf(node,owned),b=document.createElement('button'),got=owned.includes(id);
       b.className='node'+(got?' own':'');b.style.setProperty('--c',colour||'#4fb8ff');b.disabled=got||!open(owned,node)||dna<cost;
       const blocked=!got&&PIGMENTS.includes(id)&&PIGMENTS.some(p=>owned.includes(p));
-      const status=got?'Unlocked':blocked?'You already chose a pigment':needs.length&&!needs.some(n=>owned.includes(n))?`Needs ${needs.length>1?(branch==='Photosynthesis'?'a pigment':branch==='Amino acids'?'a nitrogen source':'a chemical type'):nodeOf(needs[0])[1]}`:`${cost} DNA`;
+      const status=got?'Unlocked':blocked?'You already chose a pigment':needs.length&&!needs.some(n=>owned.includes(n))?`Needs ${needs.length>1?(id==='light2'?'a pigment':branch==='Amino acids'?'a nitrogen source':'a chemical type'):nodeOf(needs[0])[1]}`:`${cost} DNA`;
       b.append(name,Object.assign(document.createElement('small'),{textContent:desc}),Object.assign(document.createElement('small'),{textContent:status}));
       b.onclick=()=>buy(node);col.appendChild(b);
     }
@@ -282,12 +303,12 @@ function drawTech(){
 }
 function makeHabitat(){
   const spot=(x,y)=>({x:mod(x),y:mod(y)});
-  suns=[spot(WORLD/2+420,WORLD/2-380),...Array.from({length:7},()=>spot(rnd(WORLD),rnd(WORLD)))].map(s=>({...s,r:rnd(330,500)}));
+  suns=[spot(WORLD/2+420,WORLD/2-380),...Array.from({length:15},()=>spot(rnd(WORLD),rnd(WORLD)))].map(s=>({...s,r:rnd(330,500)}));
   vents=[];CLOUDS.forEach((type,i)=>{const a=i/CLOUDS.length*TAU+.4,d=i%2?520:900;
     vents.push(makeCloud(type,WORLD/2+Math.cos(a)*d,WORLD/2+Math.sin(a)*d));
     for(let k=1;k<CLOUDS_EACH;k++)vents.push(makeCloud(type,rnd(WORLD),rnd(WORLD)))});
 }
-const CLOUD_MAX=300,CLOUDS_EACH=7,CHEM_LEVEL=3,MAXFOOD=900;
+const CLOUD_MAX=300,CLOUDS_EACH=12,CHEM_LEVEL=3,MAXFOOD=1800;
 const cloudScale=v=>v.stock<1?0:Math.sqrt(Math.max(.2,v.stock/CLOUD_MAX));
 function makeCloud(type,x,y){
   const puffs=[{dx:0,dy:0,r:rnd(120,165)}];
@@ -304,7 +325,7 @@ function photo(c){
 }
 /* energy per second a cell makes for itself */
 function harvest(c){
-  const g=c.g;if(!g.tech?.length)return 0;
+  const g=c.g;if(!g.tech?.length&&!g.sym?.length)return 0;
   let e=0;
   e+=photo(c);
   if(CHEMOS.some(t=>has(g,t))){const v=vents.find(v=>has(g,v.type)&&inCloud(v,c.x,c.y));if(v)e+=5*(has(g,'chemo2')?1.5:1)}
@@ -312,7 +333,7 @@ function harvest(c){
 }
 
 /* bigger and many-celled bodies store more */
-const storeK=g=>Math.max(1,(g.size/22)**1.5*(1+g.body.length*.5))*secOf(g)**.7*(1+.05*effect(g,'store'));
+const storeK=g=>Math.max(1,(g.size/22)**1.5*(1+g.body.length*.5))*secOf(g)**.7*(1+.05*effect(g,'store'))*(has(g,'p_vac')?1.1:1)*(has(g,'slime')?1.05:1)*(has(g,'chl')?1.05:1);
 const capE=c=>Math.round(100*storeK(c.g)),amCap=c=>Math.round((c===player?needA():c.seat!==undefined?Math.min(6+(seats[c.seat]?.gen||1)*2,20):8)*storeK(c.g));
 /* the running costs of a body. effort: 0 drifting, 1 swimming flat out */
 const flagellaOf=g=>g.tails.length+(g.body.length?attached(g).reduce((n,b)=>n+b.g.tails.length,0):0);
@@ -344,11 +365,12 @@ function seekFor(c){
   const spots=vents.filter(v=>v.stock>=1&&want.includes(v.type));
   if(c.energy<75&&has(g,'green')&&(c.CO2??15)>0)spots.push(...suns);
   let best=null,bd=900;for(const v of spots){const d=Math.hypot(wrap(v.x-c.x),wrap(v.y-c.y));if(d<bd){bd=d;best=v}}
+  if(!best&&pig&&c.energy<75&&has(g,'photo')){bd=2200;for(const u of suns){const d=Math.hypot(wrap(u.x-c.x),wrap(u.y-c.y));if(d<bd){bd=d;best=u}}}
   return best;
 }
 /* uptake from clouds, then build sugar and amino acids; every cloud runs down as it is used */
 function metabolise(c,dt){
-  const g=c.g;if(!g.tech?.length)return;
+  const g=c.g;if(!g.tech?.length&&!g.sym?.length)return;
   const own=human(c);
   const pig=PIGMENTS.find(p=>has(g,p));
   if(pig){
@@ -395,7 +417,7 @@ function metabolise(c,dt){
 }
 /* what reactions give off goes into the water: it joins a nearby cloud of that kind or starts one */
 const BYPRODUCT={sulfur:'sulfate',ammonia:'nitrite',nitrite:'nitrate',methano:'methox',methox:'co2'};
-const CLOUDS_MOST=10;
+const CLOUDS_MOST=17;
 function fleck(x,y,h){const a=rnd(TAU),sp=rnd(12,45);bursts.push({x,y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,life:rnd(.8,1.6),h})}
 function dissolve(x,y,type,amount){
   let best=null,bd=1e9,count=0,spent=null;
@@ -456,7 +478,7 @@ function spill(x,y,energy,amino){
 /* stored nitrogen, sulfur, phosphate, carbon and hydrogen dissolve back into the nearest cloud of that kind */
 const STORES={N:'nitrate',S:'sulfate',P:'phosphate',CO2:'co2',H:'hydrogen'};
 function decompose(c){
-  spill(c.x,c.y,c.energy,c.amino);
+  spill(c.x,c.y,c.energy+(c.meals||[]).reduce((n,m)=>n+m.sugar,0),c.amino+(c.meals||[]).reduce((n,m)=>n+m.amino,0));delete c.meals;
   for(const[key,type]of Object.entries(STORES)){
     if(!(c[key]>0))continue;
     let best=null,d=1e9;for(const v of vents){if(v.type!==type)continue;const k=Math.hypot(wrap(v.x-c.x),wrap(v.y-c.y));if(k<d){d=k;best=v}}
@@ -469,9 +491,9 @@ function decompose(c){
 const pad=$('pad'),pc=pad.getContext('2d');
 const TOOLS=[
   ['body','Outline','','Draw your membrane in one stroke. The right side is the front. Long cells swim faster.'],
-  ['nucleus','Nucleus','','Tap inside the cell to place the nucleus.'],
-  ['organelle','Organelle','','Tap inside to add organelles. They digest more from each bite.'],
-  ['tail','Flagellum','','Draw a flagellum of any shape, starting at the membrane. It will whip in that shape.'],
+  ['nucleus','Nucleus','p_nucleus','Tap inside the cell to place the nucleus.'],
+  ['organelle','Organelle','p_vac','Tap inside to add organelles. They digest more from each bite.'],
+  ['tail','Flagellum','p_flag','Draw a flagellum of any shape, starting at the membrane. It will whip in that shape.'],
   ['paddle','Cirrus','p_paddle','Draw a fan shape starting at the membrane. It grows as a tuft of fused cilia that beats and pushes you.'],
   ['cilia','Cilia','p_cilia','Trace along the membrane to plant beating hairs.'],
   ['spike','Spikes','p_spike','Drag outward from the membrane. Spikes stab other species and widen your reach for food.'],
@@ -574,8 +596,10 @@ function mould(g){
 }
 /* ---------- specialised cells ---------- */
 const TRAITS=[['move','Swimming','faster'],['feed','Feeding','wider reach and richer bites'],['armour','Armour','less damage taken'],['attack','Attack','its spikes hit harder'],
-  ['harvest','Harvesting','more energy from light and chemicals'],['build','Building','more amino acids made'],['store','Storage','holds more'],['sense','Sensing','finds food farther off']];
-const TYPE_POINTS=6,TYPE_HUES=[0,35,60,130,190,230,280,320];
+  ['harvest','Harvesting','more energy from light and chemicals'],['build','Building','more amino acids made'],['store','Storage','holds more'],['sense','Sensing','finds food farther off'],
+  ['heal','Repair','wounds close faster'],['toxin','Toxin','poisons whatever stabs it'],['power','Respiration','holds more energy'],['life','Longevity','the body lives longer']];
+const TYPE_POINTS=6,MAXTYPES=5,TYPE_HUES=[0,35,60,130,190,230,280,320];
+const ROLES=[['Muscle',0,{move:3,power:3}],['Gut',35,{feed:3,store:3}],['Shield',230,{armour:3,heal:3}],['Stinger',320,{attack:3,toxin:3}],['Leaf',130,{harvest:3,build:3}],['Eye',190,{sense:3,move:3}],['Germ',280,{life:3,heal:3}],['Factory',60,{build:3,store:3}]];
 /* which type each attached cell is: inside types fill from the middle, outside types from the edge */
 function rolesOf(g){
   const out=g.body.map(()=>-1);if(!g.types?.length||!has(g,'spec'))return out;
@@ -583,7 +607,7 @@ function rolesOf(g){
   g.types.forEach((t,k)=>{let left=t.n;for(const i of t.where==='out'?[...order].reverse():order){if(left<1)break;if(out[i]<0){out[i]=k;left--}}});
   return out;
 }
-const effect=(g,key)=>rolesOf(g).reduce((n,k)=>n+(k<0?0:g.types[k].traits[key]||0),0);
+const effect=(g,key)=>rolesOf(g).reduce((n,k)=>n+(k<0?0:g.types[k].traits[key]||0),0)+(g.sym?g.sym.reduce((n,y)=>n+(y.traits[key]||0)*2,0):0);
 let view=600;
 /* the drawing area grows once the cell is becoming many-celled */
 /* redrawing a giant: show all of it, or zoom in on the one section you actually draw */
@@ -745,9 +769,10 @@ $('undo').onclick=()=>{if(history.length)draft=JSON.parse(history.pop())};
 $('clear').onclick=()=>{remember();const keep=draft.body;draft=fresh();draft.body=keep.map(c=>({...c,tube:null}))};
 $('random').onclick=()=>{remember();const body=draft.body;draft=fresh();draft.body=body;const a=rnd(.9,1.3),k=2+(rnd(3)|0),ph=rnd(TAU);
   for(let i=0;i<=60;i++){const t=i/60*TAU,r=115*(1+.12*Math.sin(t*k+ph));draft.outline.push({x:300+Math.cos(t)*r*a,y:300+Math.sin(t)*r/a})}
-  draft.nucleus={x:320,y:290};
-  draft.tails=[Array.from({length:20},(_,i)=>({x:185-i*7,y:300+Math.sin(i*.5)*18}))];
-  for(let i=0;i<4;i++)draft.organelles.push({x:300+rnd(-60,60),y:300+rnd(-50,50),type:i%3})};
+  const got=t=>evolving&&owned.includes(t);
+  if(got('p_nucleus'))draft.nucleus={x:320,y:290};
+  if(got('p_flag'))draft.tails=[Array.from({length:20},(_,i)=>({x:185-i*7,y:300+Math.sin(i*.5)*18}))];
+  if(got('p_vac'))for(let i=0;i<4;i++)draft.organelles.push({x:300+rnd(-60,60),y:300+rnd(-50,50),type:i%3})};
 
 /* one side of the whole drawing, outline and parts, copied onto the other. The fuller side is the one kept */
 function makeEven(){
@@ -809,14 +834,14 @@ function genomeFromDraft(){
   const packedBody=grown?squeeze(body):body;
   if(grown)tissue({shape,body:packedBody}).first.slice(1).forEach((q,i)=>{draft.body[i].x=cx+q.x*mean;draft.body[i].y=cy+q.y*mean});
   return{shape,...paint,...(grown?{sec:had.sec,tip:had.tip}:{}),...(had?.types?{types:had.types}:{}),
-    tails:draft.tails.filter(long).map(t=>rooted(t,18)),
+    tails:(owned.includes('p_flag')?draft.tails:[]).filter(long).map(t=>rooted(t,18)),
     paddles:draft.paddles.filter(t=>t.length>3).map(t=>rooted(t,20)),
     cilia:draft.cilia.map(p=>{const[x,y]=rel(p);return Math.atan2(y,x)}),
     spikes:draft.spikes.filter(long).map(s=>{const a=rel(s[0]),b=rel(s[s.length-1]),ang=Math.atan2(a[1],a[0]);return{a:ang,len:clamp(Math.hypot(b[0]-a[0],b[1]-a[1]),.2,1.2)}}),
     strands:draft.strands.filter(long).map(t=>resample(t,10).map(rel)),
     body:packedBody,
     nucleus:{...(draft.nucleus?inside(draft.nucleus):{x:0,y:0}),r:.3},size:clamp(mean/5.5,17,28)*(1+(labGen()-1)*.07),tech:[...owned],
-    organelles:draft.organelles.map(o=>({...inside(o),type:o.type,r:.12})),pattern:0};
+    organelles:(owned.includes('p_vac')?draft.organelles:[]).map(o=>({...inside(o),type:o.type,r:.12})),...(had?.sym?{sym:had.sym}:{}),pattern:0};
 }
 
 /* ---------- genetics ---------- */
@@ -845,10 +870,12 @@ function stats(g){
   g.shape.forEach((r,i)=>{const t=i/N*TAU;mx=Math.max(mx,Math.abs(Math.cos(t)*r));my=Math.max(my,Math.abs(Math.sin(t)*r))});
   const sleek=clamp(mx/my,.7,1.8),thrust=g.tails.reduce((s,t)=>s+18*clamp(pathLen(t),.4,2.5),0)*(1+.35*lvl(g,'flag'))+g.paddles.length*17+g.cilia.length*1.3+attached(g).reduce((s,{g:c})=>s+2+c.tails.length*6+c.paddles.length*5+c.cilia.length*.4,0);
   const reach=g.size*(1+Math.min(.5,g.spikes.reduce((s,k)=>s+k.len*.05,0)));
-  return{speed:clamp((70+thrust)*(.7+.3*sleek)*Math.pow(22/g.size,.25)*Math.max(.65,1-g.body.length*.02)*(1+Math.min(.5,.02*effect(g,'move')))*Math.max(.6,1-.012*(secOf(g)-1)),60,340),
-    digest:(1+g.organelles.length*.05)*(1+.15*lvl(g,'digest')),sense:220+lvl(g,'sense')*140+(has(g,'recept')?70:0)+g.cilia.length*3+g.spikes.length*4+g.organelles.filter(o=>o.type===2).length*50+Math.min(400,effect(g,'sense')*12),reach,
+  return{speed:clamp((80+thrust)*(has(g,'motor')?1.06:1)*(has(g,'micro')?1.05:1)*(.7+.3*sleek)*Math.pow(22/g.size,.25)*Math.max(.65,1-g.body.length*.02)*(1+Math.min(.5,.02*effect(g,'move')))*Math.max(.6,1-.012*(secOf(g)-1)),60,340),
+    digest:(1+g.organelles.length*.05)*(1+.15*lvl(g,'digest'))*(has(g,'endo')?1.1:1)*(has(g,'porph')?1.05:1)*(1+.03*effect(g,'feed')),sense:220+lvl(g,'sense')*140+(has(g,'recept')?70:0)+g.cilia.length*3+g.spikes.length*4+g.organelles.filter(o=>o.type===2).length*50+Math.min(400,effect(g,'sense')*12),reach,
     extent:g.size*(secOf(g)>1?Math.max(...hull(g))+.3:Math.max(1.6,...g.body.map(c=>Math.hypot(c.x,c.y)+1)))};
 }
+/* simple wild bacteria, each good at one thing: food for you, or organelles if you can engulf them */
+let wildCap=60,stepSize=1/30; // the public server allows fewer cells and takes bigger steps
 function mutate(g,k=1){
   const c=JSON.parse(JSON.stringify(g));
   const h=2+(rnd(5)|0),amp=rnd(.02,.09)*k,ph=rnd(TAU);
@@ -858,8 +885,9 @@ function mutate(g,k=1){
   for(const[key,base]of[['sat',80],['lit',60],['sat2',80],['lit2',60]]){const v=c[key]??base;c[key]=clamp(v+rnd(-9,9)*k,Math.min(v,key[0]==='s'?0:30),Math.max(v,key[0]==='s'?80:88))}
   c.size=clamp(c.size*rnd(1-.06*k,1+.09*k),13,54);
   c.tech=c.tech||[];
+  const had=Object.fromEntries(['tails','paddles','cilia','spikes','strands','organelles'].map(p=>[p,c[p].length]));
   // new tech is a common mutation, and ways of making food turn up most often
-  if(rnd()<.6*Math.min(k,1.5)){const choices=TECH.filter(t=>t[0]!=='ff'&&!t[0].startsWith('p_')&&open(c.tech,t)).flatMap(t=>['Photosynthesis','Nutrient uptake','Amino acids'].includes(t[2])?[t,t,t]:[t]);
+  if(rnd()<.6*Math.min(k,1.5)){const choices=TECH.filter(t=>open(c.tech,t)).flatMap(t=>['Photosynthesis','Nutrient uptake','Amino acids'].includes(t[2])?[t,t,t]:[t]);
     if(choices.length){const got=choices[rnd(choices.length)|0][0];c.tech.push(got);
       // a way to take in nitrogen arrives with its first amino acid pathway, so it is useful straight away
       if(UPTAKE.N[got]&&!aaCount(c))c.tech.push(pick(['aaGlu','aaSer','aaPyr']))}}
@@ -885,9 +913,12 @@ function mutate(g,k=1){
     case 7:c.nucleus.r=clamp(c.nucleus.r*rnd(.8,1.3),.18,.45);
       if(rnd()<.5){if(c.spikes.length)c.spikes.pop();else c.cilia.splice(0,6)}
   }
+  // parts only grow once the pathway that builds them exists
+  for(const[part,need]of[['tails','p_flag'],['paddles','p_paddle'],['cilia','p_cilia'],['spikes','p_spike'],['strands','p_strand'],['organelles','p_vac']])if(!has(c,need)&&c[part].length>had[part])c[part].length=had[part];
+  if(!has(c,'p_strand'))c.body.length=Math.min(c.body.length,g.body.length);
   if(has(c,'spec')&&c.body.length&&rnd()<.3){
     c.types=c.types||[];
-    if(c.types.length<3&&(!c.types.length||rnd()<.3)){const traits={};for(let i=0;i<TYPE_POINTS;){const t=pick(TRAITS)[0];if((traits[t]||0)<3){traits[t]=(traits[t]||0)+1;i++}}
+    if(c.types.length<MAXTYPES&&(!c.types.length||rnd()<.3)){const traits={};for(let i=0;i<TYPE_POINTS;){const t=pick(TRAITS)[0];if((traits[t]||0)<3){traits[t]=(traits[t]||0)+1;i++}}
       c.types.push({name:`Type ${c.types.length+1}`,hue:pick(TYPE_HUES),where:rnd()<.5?'out':'in',n:2+(rnd(4)|0),traits})}
     else pick(c.types).n=clamp(pick(c.types).n+(rnd()<.5?1:-1),1,MAXBODY);
   }
@@ -1009,13 +1040,13 @@ $('cancel').onclick=closeLab;
 $('begin').onclick=()=>{
   if(evolving)return finishEvolve();
   parked=null;
-  species=[];cells=[];foods=[];bursts=[];scraps=[];gen=1;time=0;paused=false;owned=[];dna=0;makeHabitat();
+  species=[];cells=[];foods=[];bursts=[];scraps=[];gen=1;time=0;paused=false;owned=[];dna=20;makeHabitat();
   const g=genomeFromDraft(),[genus,ep]=chosenNames(g);newSpecies(g,null,genus,ep);
   player=makeCell(g,WORLD/2,WORLD/2,0,{energy:30,amino:1,dir:0,life:LIFE});
-  for(let i=0;i<800;i++)foods.push(makeFood());
+  for(let i=0;i<1600;i++)foods.push(makeFood());
   for(let i=0;i<45;i++){const a=rnd(TAU),d=rnd(60,420);foods.push(makeFood(i%5<3?0:1,mod(player.x+Math.cos(a)*d),mod(player.y+Math.sin(a)*d)))}
   closeLab();
-  toast('Sugar and amino acids are limited. Eat them now, then unlock ways to make your own in the tech tree (Y).',8000);
+  toast('You are a simple bacterium with 20 DNA. Open the tech tree (Y) and pick a pathway. Bump into smaller cells to absorb them.',9000);
 };
 // evolving takes a nearly full tank, however big the tank has grown
 const readyE=()=>capE(player)-10,needA=()=>Math.min(6+gen*2,20);
@@ -1181,9 +1212,9 @@ function evolveCore(made,[genus,ep]){
   player.g=made;if(secOf(player.g)>1)player.g.tip=perSec(player.g);player.st=stats(player.g);
   // every evolution is a new species; the genus only changes after a big leap
   player.sp=newSpecies(player.g,old,genus,ep).id;
-  player.age=0;player.energy=25;player.amino=0;player.pulse=2;player.hp=maxHp(player);player.safe=4;gen++;dna+=20;
+  const earned=has(player.g,'p_nucleus')?25:20;player.life=Math.round(LIFE*lifeK(player.g));player.age=0;player.energy=25;player.amino=0;player.pulse=2;player.hp=maxHp(player);player.safe=4;gen++;dna+=earned;
   sfx('evolve');burst(player.x,player.y,player.g.hue,90);
-  toast(`You are now ${species[player.sp].name}. You left ${left.length} cell${left.length>1?'s':''} behind as ${species[old].name}. +20 DNA`,6500);
+  toast(`You are now ${species[player.sp].name}. You left ${left.length} cell${left.length>1?'s':''} behind as ${species[old].name}. +${earned} DNA`,6500);
 }
 let micro=false;try{micro=localStorage.getItem('primordia.micro')==='1'}catch{}
 function setMicro(on){
@@ -1198,10 +1229,13 @@ function toggle(id,draw){
 }
 /* design the kinds of cell a body is made of */
 let typesWas='';
-function openTypes(){if(player&&has(player.g,'spec'))toggle('types',()=>{typesWas=JSON.stringify(player.g.types||[]);drawTypes()})}
+function openTypes(){if(player&&(has(player.g,'spec')||player.g.sym?.length))toggle('types',()=>{typesWas=JSON.stringify(player.g.types||[]);drawTypes()})}
 function setTypes(types){
   for(const c of[player,...sisters().filter(c=>c.sp===player.sp)]){c.g={...c.g,types:copy(types),body:[...c.g.body]};c.st=stats(c.g)}
 }
+/* organelles taken in from other cells: rename them, give them a speciality, or digest them after all */
+function setSym(list){player.g={...player.g,sym:list};player.st=stats(player.g);species[player.sp].look=copy(player.g)}
+function dropSym(i){const list=copy(player.g.sym||[]);if(!list[i])return;list.splice(i,1);setSym(list);player.energy=Math.min(capE(player),player.energy+25);player.amino=Math.min(amCap(player),player.amino+2)}
 function applyTypes(){
   if(JSON.stringify(player.g.types||[])===typesWas)return;
   typesWas=JSON.stringify(player.g.types||[]);
@@ -1212,7 +1246,15 @@ function drawTypes(){
   const el=(tag,props,...kids)=>{const e=Object.assign(document.createElement(tag),props);e.append(...kids);return e};
   const change=fn=>()=>{fn();setTypes(types);drawTypes();hud()};
   const btn=(text,fn,on,off)=>el('button',{textContent:text,onclick:change(fn),className:on?'on':'',disabled:!!off});
-  $('typeNote').textContent=n?`Your body has ${n} attached cell${n>1?'s':''} per section; ${used} of them ${used===1?'has':'have'} a type. Your first cell stays as you drew it.`:'You are a single cell. Types take effect on the cells you attach with Split and stick or tubes.';
+  const syms=copy(player.g.sym||[]),spec=has(player.g,'spec');
+  const symCards=syms.map((y,i)=>{const spent=Object.values(y.traits).reduce((a,b)=>a+b,0),box=el('div',{className:'type'});box.style.setProperty('--c',`hsl(${y.hue} 85% 60%)`);
+    const act=fn=>()=>{fn();setSym(syms);drawTypes();hud()},sb=(text,fn,off)=>el('button',{textContent:text,onclick:fn,disabled:!!off});
+    box.append(el('b',{textContent:'Organelle'}),el('input',{value:y.name,maxLength:24,onchange:e=>{y.name=e.target.value;setSym(syms)}}),el('small',{textContent:'Was once a cell of its own.'}),
+      el('b',{textContent:`Speciality: ${2-spent} of 2 points left`}),
+      ...TRAITS.map(([id,name,desc])=>{const v=y.traits[id]||0;return el('div',{className:'row'},el('span',{},name,el('small',{textContent:desc})),sb('−',act(()=>y.traits[id]=v-1),v<=0),el('b',{textContent:'●'.repeat(v)+'○'.repeat(2-v)}),sb('+',act(()=>y.traits[id]=v+1),spent>=2))}),
+      sb('Digest it',()=>{dropSym(i);drawTypes();hud()}));
+    return box});
+  $('typeNote').textContent=!spec?'These organelles came from cells you absorbed. Unlock Specialization to design body cells too.':n?`Your body has ${n} attached cell${n>1?'s':''} per section; ${used} of them ${used===1?'has':'have'} a type. Your first cell stays as you drew it.`:'You are a single cell. Types take effect on the cells you attach with Split and stick or tubes.';
   const cards=types.map((t,k)=>{
     const spent=Object.values(t.traits).reduce((a,b)=>a+b,0),box=el('div',{className:'type'});box.style.setProperty('--c',`hsl(${t.hue} 85% 60%)`);
     box.append(el('input',{value:t.name,maxLength:24,onchange:e=>{t.name=e.target.value;setTypes(types)}}),
@@ -1223,8 +1265,9 @@ function drawTypes(){
       ...TRAITS.map(([id,name,desc])=>{const v=t.traits[id]||0;return el('div',{className:'row'},el('span',{},name,el('small',{textContent:desc})),btn('−',()=>t.traits[id]=v-1,false,v<=0),el('b',{textContent:'●'.repeat(v)+'○'.repeat(3-v)}),btn('+',()=>t.traits[id]=v+1,false,v>=3||spent>=TYPE_POINTS))}),
       btn('Remove this type',()=>types.splice(k,1)));
     return box});
-  if(types.length<3)cards.push(el('div',{className:'type'},btn('+ New cell type',()=>types.push({name:`Type ${types.length+1}`,hue:TYPE_HUES[[0,4,3][types.length]],where:types.length?'in':'out',n:3,traits:{}}))));
-  $('typeList').replaceChildren(...cards);
+  if(types.length<MAXTYPES)cards.push(el('div',{className:'type'},btn('+ Blank cell type',()=>types.push({name:`Type ${types.length+1}`,hue:TYPE_HUES[types.length],where:types.length?'in':'out',n:3,traits:{}})),
+    el('div',{className:'row'},...ROLES.map(([name,hue,traits])=>btn('+ '+name,()=>types.push({name,hue,where:['Shield','Stinger','Muscle','Eye'].includes(name)?'out':'in',n:3,traits:{...traits}}))))));
+  $('typeList').replaceChildren(...symCards,...(spec?cards:[]));
 }
 const toggleTree=()=>toggle('tree',drawTree),toggleTech=()=>toggle('tech',drawTech);
 $('techBtn').onclick=$('closeTech').onclick=toggleTech;
@@ -1233,18 +1276,18 @@ $('typesBtn').onclick=openTypes;$('closeTypes').onclick=()=>toggle('types',()=>{
 
 /* ---------- input ---------- */
 const cv=$('game'),ctx=cv.getContext('2d');
-let fast=false,fps=60;try{fast=localStorage.getItem('primordia.fast')==='1'}catch{}
-function setFast(on){fast=on;try{localStorage.setItem('primordia.fast',on?'1':'0')}catch{}resize();$('oFast').textContent=on?'On':'Off';$('oFast').classList.toggle('on',on)}
+let fast=false,fps=60,quality=1;try{fast=localStorage.getItem('primordia.fast')==='1'}catch{}
+function setFast(on){fast=on;quality=1;try{localStorage.setItem('primordia.fast',on?'1':'0')}catch{}resize();$('oFast').textContent=on?'On':'Off';$('oFast').classList.toggle('on',on)}
 let W=0,H=0,dpr=1,zoom=1,userZoom=1,keys={},pointer={x:0,y:0,on:false};
 // a big window has millions of dots to fill, so past a certain size the picture is drawn a bit coarser and stretched
-function resize(){W=innerWidth;H=innerHeight;dpr=Math.min(fast?1:Math.min(devicePixelRatio||1,1.5),Math.max(.6,Math.sqrt((fast?1e6:1.8e6)/(W*H||1))));cv.width=W*dpr;cv.height=H*dpr}
+function resize(){W=innerWidth;H=innerHeight;dpr=Math.min(fast?1:Math.min(devicePixelRatio||1,1.5),Math.max(.6,Math.sqrt((fast?1e6:1.8e6)/(W*H||1))));dpr*=quality;cv.width=W*dpr;cv.height=H*dpr}
 /* Going full screen (or losing the graphics card for a moment) can blank the saved pictures while the
    game still thinks it has them, so they are all thrown away and repainted */
 function forgetPictures(){
   for(const m of[pictures,microPictures,tissuePics,tissueJobs,tissueShown,gutSprites])m.clear();
   for(const o of[puffCache,vividCache])for(const k in o)delete o[k];
   cloudReliefs=new WeakMap();
-  seaKey=backKey='';sunImg=null;words.clear();baked=new WeakMap();
+  seaKey=backKey='';mapImg=null;sunImg=null;words.clear();baked=new WeakMap();
 }
 let repaint=[];
 // once straight away and again when the screen has settled
@@ -1306,7 +1349,7 @@ function stab(a,v,pa,pv,dx,dy){
       for(let n=0;n<pv.length;n++){const q=pv[n],ex=x-dx-q.x,ey=y-dy-q.y;
         if(Math.hypot(ex,ey)<edge(v,q,Math.atan2(ey,ex))){
           if(v===player)sfx('hurt');else if(a===player)sfx('stab');else if(v.seat!==undefined)seats[v.seat]?.sounds.push('hurt');v.hp-=(14+k.len*20)*(1+.4*lvl(g,'spike'))*(1+.25*attack)*(1-.2*lvl(v.g,'armor'))*spikeGuard(v)/(1+.05*effect(v.g,'armour'));v.hurt=.7;v.vx+=Math.cos(ang)*170;v.vy+=Math.sin(ang)*170;
-          burst(mod(a.x+x),mod(a.y+y),350,10);if(secOf(v.g)===1&&n<=v.g.body.length)tear(v,n,Math.atan2(ey,ex)-v.dir,(.4+k.len*.3)*(1-.2*lvl(v.g,'armor')));
+          burst(mod(a.x+x),mod(a.y+y),350,10);if(secOf(v.g)===1&&n<=v.g.body.length)tear(v,n,Math.atan2(ey,ex)-v.dir,(.4+k.len*.3)*(1-.2*lvl(v.g,'armor'))*toughK(v.g));const sting=effect(v.g,'toxin');if(sting){a.hp-=sting*4;a.pulse=1}
           if(v.hp<=0&&human(a))say(a,`Your spikes burst a ${species[v.sp].name}!`);
           return;
         }}
@@ -1323,7 +1366,7 @@ function tear(v,p,a,bite){
 /* a tear keeps widening for a moment, stays open, then slowly closes over */
 function mend(c,dt){
   if(!c.wounds?.length)return;
-  for(const w of c.wounds){w.age+=dt;if(w.age>7)w.to=Math.max(0,w.to-dt*.05);w.d+=clamp(w.to-w.d,-dt*.05,dt*.22)}
+  dt*=1+.25*effect(c.g,'heal');for(const w of c.wounds){w.age+=dt;if(w.age>7)w.to=Math.max(0,w.to-dt*.05);w.d+=clamp(w.to-w.d,-dt*.05,dt*.22)}
   c.wounds=c.wounds.filter(w=>w.p<=c.g.body.length&&(w.d>.04||w.to>0));
 }
 /* draw an organism with its tears cut out of it, then the ragged edges and what is leaking out */
@@ -1418,14 +1461,58 @@ function drawScraps(c,micro,mx,my){
     c.restore();
   }
 }
-/* a species never hurts its own, unless you have unlocked friendly fire; that is yours alone */
-const canStab=(a,v)=>a.sp!==v.sp||(human(a)&&has(a.g,'ff'));
+/* any cell can attack any other */
+const canStab=()=>true; // collide() already spares a cell's own sisters
 const herdOf=c=>human(c)||c.sister?ownerOf(c):null;
+/* a clearly bigger cell swallows a smaller one it touches. It takes what fits of the sugar and amino
+   acids; the rest goes back into the water when the swallowed cell is gone. Your own herd is never eaten,
+   and your own species only with friendly fire */
+const bulk=c=>c.g.size**2*(1+c.g.body.length*.5)*secOf(c.g);
+const SWALLOW=1.8,GULP=.9;
+const canSwallow=(a,v)=>bulk(a)>=bulk(v)*SWALLOW&&!a.away&&!v.away&&!(v.safe>0)&&a.hp>0&&v.hp>0&&canStab(a,v)&&(a.meals?.length||0)<3&&!(herdOf(a)!==null&&herdOf(a)===herdOf(v));
+const DIGEST=12;
+const SYMBIONTS=[['aerobic',['aerobic','etc'],'Mitochondrion'],['green',['green'],'Green chloroplast'],['red',['red'],'Red chloroplast'],['purple',['purple'],'Purple symbiont'],['n2',['n2','aaGlu','aaSer'],'Nitroplast'],
+  ['sulfur',['sulfur'],'Sulfur-eating symbiont'],['hydrogen',['hydrogen'],'Hydrogenosome'],['iron',['iron'],'Iron-eating symbiont'],['ammonia',['ammonia'],'Ammonia symbiont'],['nitrite',['nitrite'],'Nitrite symbiont'],['methano',['methano'],'Methane maker'],['methox',['methox'],'Methane eater']];
+const slotsOf=g=>2+(has(g,'p_nucleus')?2:0);
+const usefulTo=(host,prey)=>SYMBIONTS.find(([t])=>has(prey,t)&&!has(host,t)&&!(PIGMENTS.includes(t)&&PIGMENTS.some(p=>has(host,p))));
+function takeIn(a,v){
+  const found=has(a.g,'phago')&&(a.g.sym?.length||0)<slotsOf(a.g)&&usefulTo(a.g,v.g);
+  if(found){
+    const[,gives,name]=found;a.g={...a.g,sym:[...(a.g.sym||[]),{gives,name,hue:Math.round(v.g.hue),traits:{}}]};a.st=stats(a.g);
+    if(cells.some(c=>c!==a&&c.sp===a.sp))a.sp=newSpecies(a.g,a.sp).id;else species[a.sp].look=copy(a.g);
+    if(human(a))say(a,`The ${species[v.sp].name} you absorbed lives on inside you as a ${name}. Press C to customise it.`,7000);
+  }else{
+    (a.meals??=[]).push({hue:Math.round(v.g.hue),size:v.g.size,sugar:Math.max(0,v.energy),amino:Math.max(0,v.amino),left:DIGEST});v.energy=0;v.amino=0;
+    if(human(a))say(a,`You are digesting a ${species[v.sp].name}.`,3000);
+  }
+}
+/* food in a vacuole gives up its sugar and amino acids a little at a time */
+function digestMeals(c,dt){
+  if(!c.meals?.length)return;
+  for(const m of c.meals){const k=Math.min(1,dt/m.left),sugar=m.sugar*k,amino=m.amino*k;m.sugar-=sugar;m.amino-=amino;m.left-=dt;
+    c.energy+=Math.min(sugar,Math.max(0,capE(c)-c.energy));c.amino+=Math.min(amino,Math.max(0,amCap(c)-c.amino));
+    if(sugar>0){c.waste=(c.waste||0)+Math.max(0,c.energy>=capE(c)?sugar:0);if(c.waste>=7){c.waste-=7;excrete(c,0)}}}
+  c.meals=c.meals.filter(m=>m.left>0);
+}
+function absorb(dt){
+  for(const v of cells){
+    digestMeals(v,dt);
+    if(!v.gulp)continue;
+    const a=v.gulp.by;
+    if(!cells.includes(a)||a.hp<=0||a.away||v.away){delete v.gulp;delete v.shrink;continue}
+    const t=v.gulp.t+=dt,k=Math.min(1,dt*5);
+    v.x=mod(v.x+wrap(a.x-v.x)*k);v.y=mod(v.y+wrap(a.y-v.y)*k);v.vx=a.vx;v.vy=a.vy;
+    v.shrink=Math.max(.15,1-.85*t/GULP);
+    if(t<GULP)continue;
+    a.pulse=1;takeIn(a,v);
+    delete v.gulp;delete v.shrink;v.hp=0;if(human(v))v.absorbed=true;
+  }
+}
 function collide(){
-  const parts=cells.map(partsOf);
+  const parts=cells.map(partsOf),busy=new Set(cells.filter(c=>c.gulp).map(c=>c.gulp.by));
   for(let pass=0;pass<3;pass++)for(let i=0;i<cells.length;i++)for(let j=i+1;j<cells.length;j++){
     const a=cells[i],b=cells[j],dx=wrap(b.x-a.x),dy=wrap(b.y-a.y),far=reachOf(a)+reachOf(b);
-    if(dx>far||dx<-far||dy>far||dy<-far)continue;
+    if(dx>far||dx<-far||dy>far||dy<-far||a.gulp||b.gulp||a.ghost||b.ghost)continue;
     if(!pass&&!(herdOf(a)!==null&&herdOf(a)===herdOf(b))){ // your own herd never hurts itself
       if(canStab(a,b))stab(a,b,parts[i],parts[j],dx,dy);
       if(canStab(b,a))stab(b,a,parts[j],parts[i],-dx,-dy)}
@@ -1435,6 +1522,10 @@ function collide(){
       let ex=dx+px+q.x-p.x,ey=dy+py+q.y-p.y,d=Math.hypot(ex,ey);if(d<.01){ex=1;ey=0;d=1}
       const ang=Math.atan2(ey,ex),over=edge(a,p,ang)+edge(b,q,ang+Math.PI)-d;
       if(over>0){px+=ex/d*over;py+=ey/d*over}
+    }
+    if((px||py)&&!busy.has(a)&&!busy.has(b)){
+      const eater=canSwallow(a,b)?a:canSwallow(b,a)?b:null;
+      if(eater){(eater===a?b:a).gulp={by:eater,t:0};busy.add(eater);continue}
     }
     if(px||py){
       a.x=mod(a.x-px*share);a.y=mod(a.y-py*share);b.x=mod(b.x+px*(1-share));b.y=mod(b.y+py*(1-share));
@@ -1452,7 +1543,7 @@ function kinship(a,b){
 /* rebuild the drawing from a body you take over, so it can be redrawn later */
 function draftFromGenome(g){
   const M=115,at=(x,y)=>({x:300+x*M,y:300+y*M}),path=p=>p.map(([x,y])=>at(x,y)),polar=(a,r)=>at(Math.cos(a)*r,Math.sin(a)*r);
-  return{outline:Array.from({length:96},(_,i)=>polar(i/96*TAU,radiusAt(g,i/96*TAU))),nucleus:at(g.nucleus.x,g.nucleus.y),
+  return{outline:Array.from({length:96},(_,i)=>polar(i/96*TAU,radiusAt(g,i/96*TAU))),nucleus:has(g,'p_nucleus')?at(g.nucleus.x,g.nucleus.y):null,
     tails:g.tails.map(path),paddles:g.paddles.map(path),strands:g.strands.map(path),
     cilia:g.cilia.map(a=>polar(a,radiusAt(g,a))),
     spikes:g.spikes.map(k=>{const r=radiusAt(g,k.a);return[polar(k.a,r),polar(k.a,r+k.len)]}),
@@ -1462,7 +1553,7 @@ function draftFromGenome(g){
 function playerDies(cause){
   sfx('die');
   burst(player.x,player.y,player.g.hue,80);decompose(player);
-  const was=player.sp,others=cells.filter(c=>c!==player&&!human(c)&&(!c.sister||(c.owner||0)===(player.seat||0))&&c.hp>0&&c.age<c.life);
+  const was=player.sp,others=cells.filter(c=>c!==player&&!human(c)&&!c.gulp&&(!c.sister||(c.owner||0)===(player.seat||0))&&c.hp>0&&c.age<c.life);
   const kin=others.filter(c=>c.sp===was);
   let heir=kin.find(c=>c.sister)||kin[0];
   if(!heir&&others.length){
@@ -1480,13 +1571,13 @@ function playerDies(cause){
     toast(`${cause} Nothing else is alive, so your line starts over from one cell.`,8000);
   }
   if(!heir){player.lost=[];player.lostN=0}
-  player.hp=maxHp(player);player.age=0;player.safe=4;player.vx=player.vy=0;
+  delete player.gulp;delete player.shrink;delete player.absorbed;player.life=Math.round(LIFE*lifeK(player.g));player.hp=maxHp(player);player.age=0;player.safe=4;player.vx=player.vy=0;
 }
 
 /* ---------- simulation ---------- */
 /* Sugar is the store (`energy` on a cell). Energy (`atp`) is what moving and building run on, and it is
    only made by breaking sugar down. With oxygen on board each sugar gives twice as much */
-const atpCap=c=>Math.round(capE(c)/2);
+const atpCap=c=>Math.round(capE(c)/2*(has(c.g,'etc')?1.15:1)*(1+.05*effect(c.g,'power')));
 function respire(c,dt){
   const cap=atpCap(c);c.atp=Math.min(cap,c.atp??cap*.6);
   let room=Math.min(cap-c.atp,dt*Math.max(4,cap*.1));
@@ -1517,7 +1608,7 @@ function update(dt){
     if(c.away){c.safe=1;c.vx=c.vy=0;continue} // that player is busy drawing: time stands still for their cell
     c.age+=dt;c.pulse=Math.max(0,c.pulse-dt*1.6);
     c.safe=Math.max(0,c.safe-dt);c.hurt=Math.max(0,c.hurt-dt);mend(c,dt);regrowParts(c,dt);
-    for(const w of c.wounds||[])if(w.d>.3)sever(c,w);c.hp=Math.min(maxHp(c),c.hp+dt*3*(1+c.g.body.length));
+    for(const w of c.wounds||[])if(w.d>.3)sever(c,w);c.hp=Math.min(maxHp(c),c.hp+dt*3*(1+c.g.body.length)*(1+.25*effect(c.g,'heal')));
     let tx=0,ty=0,power=0;
     if(c===player){tx=ix/len;ty=iy/len;power=mag}
     else if(c.seat!==undefined){const k=seats[c.seat]?.input;if(k){tx=k[0];ty=k[1];power=k[2]}}
@@ -1555,6 +1646,7 @@ function update(dt){
     upkeep(c,dt);if(!human(c))c.atp-=dt*(.45+c.g.size*.006);
   }
   collide();
+  absorb(dt);
   for(const c of cells){
     wither(c);
     // other organisms grow lost cells back by themselves when well fed
@@ -1565,14 +1657,14 @@ function update(dt){
   for(const v of vents){v.x=mod(v.x+v.vx*dt);v.y=mod(v.y+v.vy*dt)}
   if(player.atp<=0&&!player.starved){player.starved=true;toast('Out of sugar and energy: your flagella are barely beating. Eat sugar to recover.',4000)}else if(player.atp>atpCap(player)*.2)player.starved=false;
   if(player.away);
-  else if(player.hp<=0)playerDies('You were killed!');
+  else if(player.hp<=0)playerDies(player.absorbed?'A bigger cell absorbed you.':'You were killed!');
   else if(player.age>=player.life)playerDies('You died of old age.');
   else if(player.age>player.life-35&&player.age-dt<=player.life-35)toast('You are getting old. Split or evolve to become young again.',6000);
   // wild cells reproduce, mutate and die
   const wild=cells.filter(c=>!human(c)&&!c.sister);
   let total=wild.length;
   for(const c of wild){
-    if(c.energy>=70&&c.amino>=4&&total<80&&c.age>9&&!crowdedOut(c.g)){
+    if(c.energy>=70&&c.amino>=4&&total<wildCap&&c.age>9&&!crowdedOut(c.g)){
       c.energy-=40;c.amino-=4;c.age=0;total++;
       const changed=rnd()<.06,g=changed?mutate(c.g,rnd()<.2?1.8:.8):copy(c.g),sid=changed?newSpecies(g,c.sp).id:c.sp;
       const kid=makeCell(g,c.x+rnd(-20,20),c.y+rnd(-20,20),sid,{energy:40,amino:0,lost:copy(c.lost||[])});stocked(kid,40);
@@ -1599,7 +1691,7 @@ function update(dt){
   for(const b of bursts){b.x+=b.vx*dt;b.y+=b.vy*dt;b.vx*=.95;b.vy*=.95;b.life-=dt}
   bursts=bursts.filter(b=>b.life>0);updateScraps(dt);
   for(const s of species)s.count=0;
-  for(const c of cells)species[c.sp].count++;
+  for(const c of cells)if(!c.ghost)species[c.sp].count++;
   for(const s of species)s.peak=Math.max(s.peak,s.count);
 }
 
@@ -1649,26 +1741,7 @@ function drawCell(c,g,phase,pulse=0,layer='all'){
     for(let i=-3;i<=3;i++){if(g.pattern===1){c.beginPath();c.moveTo(i*R*.42,-R*2);c.quadraticCurveTo(i*R*.42+R*.35,0,i*R*.42,R*2);c.stroke()}
       else if(g.pattern===2)for(let j=-2;j<=2;j++)circle(c,i*R*.45,j*R*.5+(i&1)*R*.25,R*.09,c.fillStyle);
       else if(i>0){c.beginPath();c.arc(0,0,i*R*.33,0,TAU);c.stroke()}}}
-  for(let i=0;i<16;i++){const a=i*2.4+phase*.12*(i%2?1:-1),d=R*(.2+.7*((i*.37)%1));circle(c,Math.cos(a)*d,Math.sin(a)*d,R*.035,'rgba(255,255,255,.35)')}
-  g.organelles.forEach((o,i)=>{
-    const x=o.x*R+Math.sin(phase*.5+i)*R*.04,y=o.y*R+Math.cos(phase*.4+i*2)*R*.04,r=o.r*R;
-    c.save();c.translate(x,y);c.rotate(i*1.9+Math.sin(phase*.2+i)*.3);
-    if(o.type===0){c.beginPath();c.ellipse(0,0,r*1.6,r*.85,0,0,TAU);c.fillStyle='#ff9466';c.fill();c.strokeStyle='#ffe0c2';c.lineWidth=1;c.beginPath();c.moveTo(-r,0);for(let k=1;k<=6;k++)c.lineTo(-r+k*r/3,(k%2?-1:1)*r*.45);c.stroke()}
-    else if(o.type===1){c.beginPath();c.ellipse(0,0,r*1.4,r,0,0,TAU);c.fillStyle='#4fd96b';c.fill();for(let k=-1;k<=1;k++)circle(c,k*r*.6,0,r*.3,'#c8ff9a')}
-    else if(o.type===2){circle(c,0,0,r,'#fff');circle(c,r*.25,0,r*.55,'#ff3f6c');circle(c,r*.35,-r*.15,r*.18,'#fff')}
-    else{circle(c,0,0,r*1.2,c2(90,85,.35));c.strokeStyle=c2(90,88,.8);c.lineWidth=1;c.stroke()}
-    c.restore();
-  });
-  // harvesting organelles from the tech tree
-  const pig=PIGMENTS.find(p=>has(g,p));
-  if(pig){const col=nodeOf(pig)[6];for(let i=0;i<6;i++){const a=i/6*TAU+.5+Math.sin(phase*.15+i)*.1;
-    const in_=g.ratio?radiusAt({shape:g.ratio},a):1;c.save();c.translate(Math.cos(a)*R*.56*in_,Math.sin(a)*R*.56*in_);c.rotate(a+Math.PI/2);c.beginPath();c.ellipse(0,0,R*.19,R*.11,0,0,TAU);c.fillStyle=col;c.fill();
-    c.strokeStyle='rgba(255,255,255,.7)';c.lineWidth=1;c.beginPath();for(let k=-1;k<=1;k++){c.moveTo(k*R*.07,-R*.07);c.lineTo(k*R*.07,R*.07)}c.stroke();c.restore()}}
-  CHEMOS.filter(t=>has(g,t)).forEach((t,j)=>{for(let i=0;i<3;i++){const a=j*.9+i*TAU/3+phase*.08,d=R*(.34+.05*(j%3))*(g.ratio?radiusAt({shape:g.ratio},a):1),x=Math.cos(a)*d,y=Math.sin(a)*d;
-    circle(c,x,y,R*.1,nodeOf(t)[6]);circle(c,x,y,R*.045,'rgba(20,30,50,.75)')}});
-  const nx=g.nucleus.x*R,ny=g.nucleus.y*R,nr=g.nucleus.r*R,ng=c.createRadialGradient(nx-nr*.3,ny-nr*.3,1,nx,ny,nr);
-  ng.addColorStop(0,c2(100,82));ng.addColorStop(1,c2(75,34));
-  circle(c,nx,ny,nr,ng);circle(c,nx+nr*.2,ny+nr*.15,nr*.32,c2(80,22,.85));
+  if(layer!=='still')insides(c,g,phase); // the saved picture leaves these out: they are drawn live on top of it
   }
   c.restore();
   if(guts)return;
@@ -1681,7 +1754,7 @@ const pictures=new Map(),looks=new WeakMap();
 function lookOf(g){
   let l=looks.get(g);
   if(!l||l.tech!==g.tech){
-    l={tech:g.tech,key:JSON.stringify([g.shape,g.hue,g.sat,g.lit,g.hue2,g.sat2,g.lit2,g.size,g.strands,g.spikes,g.organelles,g.nucleus,g.pattern,(g.tech||[]).filter(t=>PIGMENTS.includes(t)||CHEMOS.includes(t))]),
+    l={tech:g.tech,key:JSON.stringify([g.sym,g.shape,g.hue,g.sat,g.lit,g.hue2,g.sat2,g.lit2,g.size,g.strands,g.spikes,g.organelles,g.nucleus,g.pattern,(g.tech||[]).filter(t=>PIGMENTS.includes(t)||CHEMOS.includes(t))]),
       span:g.size*Math.max(1.45,...g.shape.map(r=>r*1.35),...g.tails.flat().map(([x,y])=>Math.hypot(x,y)+.25),...g.paddles.flat().map(([x,y])=>Math.hypot(x,y)+.15),...g.strands.flat().map(([x,y])=>Math.hypot(x,y)+.2),...g.spikes.map(k=>radiusAt(g,k.a)+k.len+.1))};
     looks.set(g,l);
   }
@@ -1702,12 +1775,15 @@ function paintCell(c,g,phase,pulse,detail,frozen){
   if(!detail)return drawCell(c,g,phase,pulse);
   c.save();const swell=1+pulse*.09,wob=Math.sin(phase*1.7)*.018;
   if(!frozen){c.save();c.scale(swell,swell);drawCell(c,g,phase,0,'moving');c.restore()}
-  const{img,span}=picture(g,detail,frozen);c.scale(swell*(1+wob),swell*(1-wob));c.drawImage(img,-span,-span,span*2,span*2);c.restore();
+  const{img,span}=picture(g,detail,frozen);c.scale(swell*(1+wob),swell*(1-wob));c.drawImage(img,-span,-span,span*2,span*2);
+  if(!frozen)insides(c,g,phase);c.restore();
 }
 let crowded=false; // many attached cells on screen at once
 /* a whole organism: connected cells first, then tubes, then the main cell */
 /* the receptor patch: a tight array of dots just inside the front membrane */
 function receptors(c,g,micro){
+  if(has(g,'photo')){const R=g.size,a=-.55,r=radiusAt(g,a)*R*.66,x=Math.cos(a)*r,y=Math.sin(a)*r; // the eyespot
+    circle(c,x,y,R*.13,micro?'rgba(120,52,30,.85)':'#e2431f');circle(c,x+R*.035,y-R*.035,R*.045,micro?'rgba(250,250,236,.9)':'#ffd9a0')}
   if(!has(g,'recept'))return;
   const R=g.size;
   for(let row=0;row<3;row++)for(let i=-4;i<=4;i++){
@@ -1769,14 +1845,15 @@ function drawTissue(c,g,phase,pulse,detail,micro){
     if(sx<-far||sy<-far||sx>W_+far||sy>H_+far)continue;
     const t=phase*1.6+q.at*2.1,r=q.r;
     const small=r*zoom; // the cell's size on screen
-    if(!micro){
-      const half=Math.max(...g.shape),h=r*half,want=Math.min(192,Math.max(16,2**Math.ceil(Math.log2(Math.max(8,h*1.8*zoom))))),id=look+'|'+q.i+'|'+want;
+    {
+      const half=Math.max(...g.shape),h=r*half,want=Math.min(192,Math.max(16,2**Math.ceil(Math.log2(Math.max(8,h*1.8*zoom))))),id=look+'|'+q.i+'|'+want+micro;
       let spr=gutSprites.get(id);
       if(!spr){spr=document.createElement('canvas');spr.width=spr.height=want;const x=spr.getContext('2d');x.translate(want/2,want/2);x.scale(want/(half*r*2),want/(half*r*2));
         const inward=o=>({...o,x:o.x*.82,y:o.y*.82,...(o.r?{r:o.r*.9}:{})});
-        drawCell(x,{...q.base,size:r,body:[],sec:1,packed:false,organelles:q.base.organelles.map(inward),nucleus:inward(q.base.nucleus),pressed:'gut'},q.i,0,'guts');
+        const gut={...q.base,size:r,body:[],sec:1,packed:false,organelles:q.base.organelles.map(inward),nucleus:inward(q.base.nucleus),pressed:'gut'};
+        if(micro)insides(x,gut,q.i,true);else drawCell(x,gut,q.i,0,'guts');
         gutSprites.set(id,spr);if(gutSprites.size>90)gutSprites.delete(gutSprites.keys().next().value)}
-      c.drawImage(spr,q.x-h+Math.sin(t*1.3)*r*.08,q.y-h+Math.cos(t*1.1)*r*.07,h*2,h*2)}
+      c.save();c.translate(q.x+Math.sin(t*1.3)*r*.08,q.y+Math.cos(t*1.1)*r*.07);c.rotate(Math.sin(t*.23)*.5);c.drawImage(spr,-h,-h,h*2,h*2);c.restore()}
     for(let i=0,many=fast?(small>18?3:0):small>34?10:small>18?6:3;i<many;i++){const an=i*2.4+t*.45*(i%2?1:-1),d=radiusAt(g,an)*r*(.2+.55*((i*.37)%1)),
         x=q.x+Math.cos(an)*d+Math.sin(t*2+i*5)*r*.04,y=q.y+Math.sin(an)*d+Math.cos(t*1.7+i*3)*r*.04,path=i%3?(micro?dark:light):light,rr=r*(micro?.035:.03);
       if(small>34){path.moveTo(x+rr,y);path.arc(x,y,rr,0,6.283)}else path.rect(x-rr,y-rr,rr*2,rr*2)}
@@ -1791,7 +1868,7 @@ function drawTissue(c,g,phase,pulse,detail,micro){
   c.restore();
 }
 function drawOrganism(c,g,phase,pulse=0,detail=0){ // detail: screen pixels per unit, 0 draws everything live
-  const R=g.size;if(secOf(g)>1||g.packed){drawTissue(c,g,phase,pulse,detail,false);receptors(c,g,false);return}
+  const R=g.size;if(secOf(g)>1||g.packed){drawTissue(c,g,phase,pulse,detail,false);innards(c,g,false,phase);receptors(c,g,false);return}
   if(g.body.length){
     attached(g).forEach((b,i)=>{
       if(!b.tube){const a=Math.atan2(b.y,b.x),d=Math.hypot(b.x,b.y)*R;c.strokeStyle='rgba(255,195,236,.6)';c.lineWidth=R*.05;
@@ -1799,7 +1876,7 @@ function drawOrganism(c,g,phase,pulse=0,detail=0){ // detail: screen pixels per 
       c.save();c.translate(b.x*R,b.y*R);paintCell(c,b.g,phase+i*1.3,pulse,detail,crowded);c.restore();
     });
   }
-  paintCell(c,g,phase,pulse,detail);receptors(c,g,false);
+  paintCell(c,g,phase,pulse,detail);innards(c,g,false,phase);receptors(c,g,false);
   g.body.forEach(b=>{if(!b.tube)return;
     const path=[...b.tube.slice(0,-1),[b.x,b.y]].map(([x,y])=>[x*R,y*R]);
     const trace=()=>{c.beginPath();path.forEach((p,i)=>i?c.lineTo(p[0],p[1]):c.moveTo(p[0],p[1]))};
@@ -1892,29 +1969,6 @@ function microBody(c,g,key){
   for(let i=0;i<60;i++){const[x,y]=inside();circle(c,x,y,R*(.07+.1*rand()),rand()<.5?'rgba(235,236,220,.09)':stain(g,32,.08))}
   for(let i=0;i<260;i++){const[x,y]=inside(),r=R*(.011+.026*rand()*rand());circle(c,x,y,r,rand()<.62?'rgba(40,42,36,.5)':'rgba(255,255,240,.65)')}
   for(let i=0,n=3+(rand()*4|0);i<n;i++){const[x,y]=inside();droplet(c,x*.8,y*.8,R*(.06+.1*rand()),.7)}
-  for(const o of g.organelles){const x=o.x*R,y=o.y*R,r=o.r*R;
-    c.save();c.translate(x,y);c.rotate(rand()*TAU);
-    if(o.type===2)droplet(c,0,0,r*.9,.95);
-    else{const green=o.type===1;c.beginPath();c.ellipse(0,0,r*(green?1.3:1.55),r*(green?.9:.68),0,0,TAU);
-      c.fillStyle=green?'rgba(96,122,46,.75)':o.type===3?'rgba(120,122,108,.4)':'rgba(108,100,80,.6)';c.fill();c.strokeStyle='rgba(44,44,34,.6)';c.lineWidth=R*.025;c.stroke();
-      for(let k=0;k<7;k++)circle(c,(rand()-.5)*r*1.8,(rand()-.5)*r*.8,r*.12,'rgba(40,40,28,.45)')}
-    c.restore()}
-  const pig=PIGMENTS.find(p=>has(g,p));
-  if(pig){const[dark,light]=PIGMENT_REAL[pig];
-    for(let i=0;i<9;i++){const a=i/9*TAU+rand()*.5,d=radiusAt(g,a)*R*(.5+.24*rand()),x=Math.cos(a)*d,y=Math.sin(a)*d;
-      c.save();c.translate(x,y);c.rotate(a+Math.PI/2+(rand()-.5)*.7);
-      const p=c.createRadialGradient(-R*.04,-R*.03,0,0,0,R*.2);p.addColorStop(0,light);p.addColorStop(1,dark);
-      c.beginPath();c.ellipse(0,0,R*(.16+.06*rand()),R*(.09+.03*rand()),0,0,TAU);c.fillStyle=p;c.fill();c.strokeStyle='rgba(30,34,20,.5)';c.lineWidth=R*.018;c.stroke();
-      for(let k=0;k<6;k++)circle(c,(rand()-.5)*R*.24,(rand()-.5)*R*.1,R*.016,'rgba(20,30,10,.4)');c.restore()}}
-  // chemosynthesisers carry grains of what they feed on
-  CHEMOS.filter(t=>has(g,t)).forEach(t=>{for(let i=0;i<7;i++){const[x,y]=inside();
-    if(t==='sulfur')droplet(c,x*.85,y*.85,R*(.035+.035*rand()),.95);
-    else circle(c,x*.85,y*.85,R*(.025+.03*rand()),t==='iron'?'rgba(120,72,34,.75)':'rgba(48,50,46,.55)')}});
-  const nx=g.nucleus.x*R,ny=g.nucleus.y*R,nr=g.nucleus.r*R;
-  const ng=c.createRadialGradient(nx,ny,nr*.1,nx,ny,nr);ng.addColorStop(0,'rgba(130,134,116,.22)');ng.addColorStop(.85,'rgba(105,108,94,.34)');ng.addColorStop(1,'rgba(36,38,32,.6)');
-  circle(c,nx,ny,nr,ng);
-  for(let i=0;i<40;i++){const a=rand()*TAU,d=Math.sqrt(rand())*nr*.82;circle(c,nx+Math.cos(a)*d,ny+Math.sin(a)*d,R*(.012+.022*rand()),'rgba(38,36,36,.35)')}
-  circle(c,nx+nr*.22,ny+nr*.1,nr*.3,'rgba(34,32,34,.7)');
   c.restore();
   // membrane: a dark edge with a light line just inside it
   blob(c,pts);c.strokeStyle='rgba(44,48,40,.25)';c.lineWidth=R*.14;c.stroke();
@@ -1991,6 +2045,7 @@ function microCell(c,g,phase,pulse,detail,still){
       c.moveTo(Math.cos(b)*r,Math.sin(b)*r);c.lineTo(Math.cos(b+w*.35)*(r+R*.27),Math.sin(b+w*.35)*(r+R*.27))}});
     c.strokeStyle=`rgba(42,44,38,${lag?.18:.45})`;c.lineWidth=Math.max(.4,R*.018);c.stroke()}}
   const{img,span}=microPicture(g,detail);c.scale(1+wob,1-wob);c.drawImage(img,-span,-span,span*2,span*2);
+  insides(c,g,beat,true);
   if(!still){
     const m=c.getTransform(),angle=Math.atan2(m.b,m.a),shape=g.shape.map((r,i)=>{const t=i/N*TAU;return[Math.cos(t)*r*R,Math.sin(t)*r*R]}),wide=R*Math.max(...g.shape);
     c.save();blob(c,shape);c.clip();c.rotate(-angle);c.drawImage(relief,-wide,-wide,wide*2,wide*2);c.restore();
@@ -2004,17 +2059,86 @@ function microCell(c,g,phase,pulse,detail,still){
   c.restore();
 }
 function microOrganism(c,g,phase,pulse,detail){
-  const R=g.size;if(secOf(g)>1||g.packed){drawTissue(c,g,phase,pulse,detail,true);receptors(c,g,true);return}
+  const R=g.size;if(secOf(g)>1||g.packed){drawTissue(c,g,phase,pulse,detail,true);innards(c,g,true,phase);receptors(c,g,true);return}
   if(g.body.length)attached(g).forEach((b,i)=>{
     if(!b.tube){c.beginPath();c.moveTo(0,0);c.lineTo(b.x*R,b.y*R);c.lineCap='round';c.strokeStyle='rgba(72,75,68,.22)';c.lineWidth=R*.5;c.stroke()}
     c.save();c.translate(b.x*R,b.y*R);microCell(c,b.g,phase+i*1.3,pulse,detail,crowded);c.restore();
   });
-  microCell(c,g,phase,pulse,detail);receptors(c,g,true);
+  microCell(c,g,phase,pulse,detail);innards(c,g,true,phase);receptors(c,g,true);
   // tubes are clear bridges of cytoplasm
   for(const b of g.body){if(!b.tube)continue;const path=[...b.tube.slice(0,-1),[b.x,b.y]];
     c.beginPath();path.forEach(([x,y],i)=>i?c.lineTo(x*R,y*R):c.moveTo(x*R,y*R));c.lineCap=c.lineJoin='round';
     for(const[w,col]of[[.44,'rgba(255,255,244,.13)'],[.31,'rgba(38,42,34,.3)'],[.25,stain(g,58,.75)],[.08,'rgba(245,245,225,.25)']]){c.strokeStyle=col;c.lineWidth=R*w;c.stroke()}
     for(let k=0;k<4;k++){const t=(1-(phase*.12+k/4)%1)*(path.length-1),i=Math.min(path.length-2,t|0),f=t-i;circle(c,(path[i][0]+(path[i+1][0]-path[i][0])*f)*R,(path[i][1]+(path[i+1][1]-path[i][1])*f)*R,R*.032,'rgba(40,42,36,.4)')}}
+}
+/* DNA drawn as one long folded double strand: two threads winding round each other. It writhes, so each shape is rebuilt 12 times a second and shared by every cell using it */
+const STRANDS=[];
+function strandShape(k,t){
+  const s=k*1.6,N=400,at=i=>{const a=i/N*TAU;return[Math.cos(a)*.66+Math.cos(3*a+1.3+s+t*.5)*.17+Math.cos(7*a+4.1+2*s-t*.7)*.13+Math.cos(12*a+.7)*.06,(Math.sin(a)*.66+Math.sin(4*a+2.6+s-t*.4)*.18+Math.sin(8*a+.9+3*s+t*.8)*.12+Math.sin(13*a+5.2)*.06)*.84]};
+  const one=new Path2D(),two=new Path2D(),rungs=new Path2D();let along=0;
+  for(let i=0;i<=N;i++){const p=at(i),q=at(i+1),o=at(i-1),dx=q[0]-o[0],dy=q[1]-o[1],l=Math.hypot(dx,dy)||1;along+=l/2;
+    const w=.045*Math.sin(along*27-t*1.5),x=-dy/l*w,y=dx/l*w;
+    if(i){one.lineTo(p[0]+x,p[1]+y);two.lineTo(p[0]-x,p[1]-y)}else{one.moveTo(p[0]+x,p[1]+y);two.moveTo(p[0]-x,p[1]-y)}
+    if(i%5===0){rungs.moveTo(p[0]+x,p[1]+y);rungs.lineTo(p[0]-x,p[1]-y)}}
+  return{one,two,rungs};
+}
+function strand(c,x,y,r,hue,col){
+  const k=Math.abs(Math.round(hue/90))%4,now=performance.now()/1000,t=fast||opts.half?0:Math.floor(now*12)/12; // held still on fast graphics and battery saver
+  let p=STRANDS[k];if(!p||p.t!==t){p=STRANDS[k]=strandShape(k,t);p.t=t}
+  c.save();c.translate(x+r*.06*Math.sin(now*.7+hue),y+r*.05*Math.cos(now*.53+hue));c.rotate(.3*Math.sin(now*.21+hue));c.scale(r,r);c.strokeStyle=col;c.lineJoin=c.lineCap='round';
+  const m=c.getTransform(),px=r*Math.hypot(m.a,m.b); // size on screen
+  c.lineWidth=Math.max(.6,r*.03)/r;c.stroke(p.one);if(px>16)c.stroke(p.two);
+  if(px>40){c.lineWidth=.5/r;c.stroke(p.rungs)}c.restore();
+}
+/* a cell without a nucleus keeps its DNA loose in the middle */
+function nucleoid(c,g,R,col){strand(c,0,0,R*.82,g.hue,col)}
+/* Everything inside a cell is carried round by the streaming cytoplasm, so nothing sits still:
+   DNA, organelles, pigments, and the molecules being used up and made */
+function insides(c,g,phase,micro){
+  const R=g.size,c2=micro?null:tone2(g),m=c.getTransform(),small=R*Math.hypot(m.a,m.b)<28; // small on screen: draw less
+  // where something that started at angle a, d of the way out, has got to
+  const at=(a,d,i)=>{const b=a+phase*(.07+.02*(i%4)),r=Math.min(.74,d*(1+.14*Math.sin(phase*.7+i*2.3)))*radiusAt(g,b)*R;return[Math.cos(b)*r,Math.sin(b)*r]};
+  const bit=(a,d,i,draw)=>{const[x,y]=at(a,d,i);c.save();c.translate(x,y);c.rotate(a+1.6+phase*.07+Math.sin(phase*.5+i)*.4);draw();c.restore()};
+  const oval=(rx,ry,fill,edge,w)=>{c.beginPath();c.ellipse(0,0,rx,ry,0,0,TAU);c.fillStyle=fill;c.fill();if(edge){c.strokeStyle=edge;c.lineWidth=w;c.stroke()}};
+  const folds=(gap,half,col)=>{if(small)return;c.beginPath();for(let k=-1;k<=1;k++){c.moveTo(k*gap,-half);c.quadraticCurveTo(k*gap+gap*.8,0,k*gap,half)}c.strokeStyle=col;c.lineWidth=Math.max(.6,R*.02);c.stroke()};
+  if(has(g,'p_nucleus')){const[dx,dy]=at(Math.atan2(g.nucleus.y,g.nucleus.x),Math.hypot(g.nucleus.x,g.nucleus.y)*.6,0),nr=g.nucleus.r*R;
+    circle(c,dx,dy,nr,micro?'rgba(105,108,94,.4)':c2(80,45,.95));c.strokeStyle=micro?'rgba(36,38,32,.6)':c2(95,80,.8);c.lineWidth=Math.max(.6,R*.02);c.stroke();
+    strand(c,dx,dy,nr*.95,g.hue,micro?'rgba(34,32,34,.75)':c2(85,88,.9))}
+  else nucleoid(c,g,R,micro?'rgba(38,36,36,.5)':c2(80,30,.85));
+  g.organelles.forEach((o,i)=>{const r=o.r*R;
+    bit(Math.atan2(o.y,o.x),Math.hypot(o.x,o.y),i+1,()=>{
+      if(micro){if(o.type===2)droplet(c,0,0,r*.9,.95);else{const green=o.type===1;oval(r*(green?1.3:1.55),r*(green?.9:.68),green?'rgba(96,122,46,.75)':o.type===3?'rgba(120,122,108,.4)':'rgba(108,100,80,.6)','rgba(44,44,34,.6)',R*.025);folds(r*.5,r*.4,'rgba(40,40,28,.45)')}}
+      else if(o.type===0){oval(r*1.6,r*.85,'#ff9466');c.strokeStyle='#ffe0c2';c.lineWidth=1;c.beginPath();c.moveTo(-r,0);for(let k=1;k<=6;k++)c.lineTo(-r+k*r/3,(k%2?-1:1)*r*.45*(1+.2*Math.sin(phase*2+k)));c.stroke()}
+      else if(o.type===1){oval(r*1.4,r,'#4fd96b');for(let k=-1;k<=1;k++)circle(c,k*r*.6,Math.sin(phase*1.4+k*2)*r*.25,r*.3,'#c8ff9a')}
+      else if(o.type===2){circle(c,0,0,r,'#fff');const q=Math.sin(phase*.9)*r*.2;circle(c,r*.25+q,q,r*.55,'#ff3f6c');circle(c,r*.35+q,q-r*.15,r*.18,'#fff')}
+      else{const q=r*1.2*(1+.14*Math.sin(phase*1.1+i));circle(c,0,0,q,c2(90,85,.35));c.strokeStyle=c2(90,88,.8);c.lineWidth=1;c.stroke()}})});
+  const pig=PIGMENTS.find(p=>has(g,p));
+  if(pig){const col=micro?PIGMENT_REAL[pig][0]:nodeOf(pig)[6],n=micro?9:6;
+    for(let i=0;i<n;i++)bit(i/n*TAU+.5,.56+(micro?.12*((i*.37)%1):0),i,()=>{oval(R*.18,R*.105,col,micro?'rgba(30,34,20,.5)':'rgba(255,255,255,.7)',Math.max(.6,R*.018));folds(R*.07,R*.065,micro?'rgba(20,30,10,.45)':'rgba(255,255,255,.7)')})}
+  CHEMOS.filter(t=>has(g,t)).forEach((t,j)=>{for(let i=0;i<(micro?6:3);i++){const[x,y]=at(j*.9+i*TAU/(micro?6:3),.34+.06*(j%3)+(micro?.25*((i*.37)%1):0),i+j);
+    if(!micro){circle(c,x,y,R*.1,nodeOf(t)[6]);circle(c,x,y,R*.045,'rgba(20,30,50,.75)')}else if(t==='sulfur')droplet(c,x,y,R*.055,.95);else circle(c,x,y,R*.04,t==='iron'?'rgba(120,72,34,.75)':'rgba(48,50,46,.55)')}});
+  // metabolism: food is carried inwards and used up, what it makes spreads back out, and gases cross the membrane
+  const flow=(n,col,inward,speed,size,reach,seed)=>{if(fast&&small)return;c.fillStyle=col;if(small)n=Math.ceil(n/2);for(let i=0;i<n;i++){const u=(phase*speed+i/n+seed*.13)%1,a=seed*1.7+i*TAU/n+u*1.6,d=(inward?1-u:u)*(reach-.12)+.12,r=d*radiusAt(g,a)*R;
+    const x=Math.cos(a)*r,y=Math.sin(a)*r,q=R*size*Math.min(1,4*u,4*(1-u));if(small)c.fillRect(x-q,y-q,q*2,q*2);else{c.beginPath();c.arc(x,y,q,0,TAU);c.fill()}}};
+  const grey=a=>`rgba(40,42,36,${a})`,light=a=>`rgba(255,255,240,${a})`;
+  flow(4,micro?grey(.65):'#ffd54a',true,.11,.05,.85,1); // sugar in
+  flow(3,micro?light(.85):'#ff8ad0',true,.08,.042,.85,2); // amino acids in
+  flow(5,micro?light(.95):'#fff7a8',false,.17,.03,.75,3); // energy out to where it is needed
+  if(has(g,'aerobic')){flow(3,micro?light(.7):'#8fdcff',true,.13,.035,1.02,4);flow(3,micro?grey(.4):'#c9c9d4',false,.1,.035,1.12,5)} // oxygen in, carbon dioxide out
+  if(pig&&pig!=='purple'){flow(3,micro?grey(.45):'#c9c9d4',true,.1,.035,1.02,6);flow(4,micro?light(.9):'#bfefff',false,.12,.045,1.15,7)} // carbon dioxide in, oxygen out
+  for(let i=0;i<(small?0:14);i++){const[x,y]=at(i*2.4,.2+.6*((i*.37)%1),i);circle(c,x,y,R*(micro?.022:.03),micro?(i%3?grey(.5):light(.65)):light(.35))}
+}
+/* organelles that used to be cells of their own: two membranes and folds inside */
+function innards(c,g,micro,phase){
+  if(!g.sym?.length)return;const R=g.size;
+  g.sym.forEach((y,i)=>{const a=i*TAU/4+2.2+phase*.07,d=R*(.47+.07*Math.sin(phase*.6+i*2));c.save();c.translate(Math.cos(a)*d,Math.sin(a)*d);c.rotate(a+1.6);
+    c.beginPath();c.ellipse(0,0,R*.24,R*.14,0,0,TAU);c.fillStyle=micro?`hsla(${y.hue},32%,48%,.6)`:`hsl(${y.hue},80%,55%)`;c.fill();c.lineWidth=Math.max(1,R*.035);c.strokeStyle=micro?'rgba(36,40,30,.8)':'rgba(255,255,255,.85)';c.stroke();
+    c.beginPath();for(let k=-1;k<=1;k++){c.moveTo(k*R*.09,-R*.09);c.quadraticCurveTo(k*R*.09+R*.06,0,k*R*.09,R*.09)}c.lineWidth=Math.max(.6,R*.02);c.stroke();c.restore()});
+}
+/* cells being digested, shrinking in their bubbles */
+function meals(c,cell,micro){
+  cell.meals?.forEach((m,i)=>{const R=cell.g.size,k=.35+.65*m.left/DIGEST,a=i*2.1+.6+cell.phase*.08,x=Math.cos(a)*R*.35,y=Math.sin(a)*R*.35,r=Math.min(R*.3,m.size*.45)*k;
+    circle(c,x,y,r*1.35,micro?'rgba(250,250,235,.45)':'rgba(255,255,255,.22)');circle(c,x,y,r,micro?`hsla(${m.hue},30%,42%,.7)`:`hsla(${m.hue},75%,55%,.9)`);circle(c,x+r*.2,y-r*.1,r*.35,'rgba(20,25,30,.5)')});
 }
 /* a soft-edged picture, for things above or below the plane of focus */
 function soft(size,paint){const s=document.createElement('canvas');s.width=s.height=size;const c=s.getContext('2d',{willReadFrequently:true});c.translate(size/2,size/2);paint(c,size/2);return s}
@@ -2062,7 +2186,7 @@ function cloudRelief(v){
 const foodLens=[1,.8].map(size=>relievo(48,(x,y)=>{const q=1-(x*x+y*y)/(size*size);return q>0?q*q*.5:0}));
 function renderMicro(t){
   ctx.setTransform(dpr,0,0,dpr,0,0);
-  if(fast){ctx.fillStyle='#b9bcae';ctx.fillRect(0,0,W,H);ctx.drawImage(microBack(),0,0,W,H)}else{ctx.fillStyle='#b9bcae';ctx.fillRect(0,0,W,H);
+  if(!fast){ctx.fillStyle='#b9bcae';ctx.fillRect(0,0,W,H);
   // lamp light is never perfectly even
   const lamp=ctx.createRadialGradient(W*.46,H*.42,0,W*.5,H*.5,Math.max(W,H)*.72);
   lamp.addColorStop(0,'rgba(232,233,216,.75)');lamp.addColorStop(.6,'rgba(205,208,192,.3)');lamp.addColorStop(1,'rgba(96,104,92,.28)');
@@ -2072,16 +2196,25 @@ function renderMicro(t){
   zoom+=(want-zoom)*.05;
   ctx.save();ctx.translate(W/2,H/2);ctx.scale(zoom,zoom);
   const mx=W/2/zoom+200,my=H/2/zoom+200;
+  let g=ctx;
+  if(fast){const w=Math.ceil(cv.width/2),h=Math.ceil(cv.height/2);hazeLayer??=document.createElement('canvas');if(hazeLayer.width!==w||hazeLayer.height!==h){hazeLayer.width=w;hazeLayer.height=h}
+    g=hazeLayer.getContext('2d');g.setTransform(1,0,0,1,0,0);g.globalCompositeOperation='source-over';g.globalAlpha=1;g.fillStyle='#b9bcae';g.fillRect(0,0,w,h);g.drawImage(microBack(),0,0,w,h);
+    const k=dpr/2;g.setTransform(k*zoom,0,0,k*zoom,k*W/2,k*H/2)}
+  if(has(player.g,'photo')){g.globalCompositeOperation='multiply';
+    for(const u of suns){const x=wrap(u.x-player.x),y=wrap(u.y-player.y);if(Math.abs(x)>mx+u.r||Math.abs(y)>my+u.r)continue;
+      const gr=g.createRadialGradient(x,y,0,x,y,u.r);gr.addColorStop(0,'rgba(255,214,90,.55)');gr.addColorStop(.7,'rgba(255,220,110,.3)');gr.addColorStop(1,'rgba(255,230,130,0)');circle(g,x,y,u.r,gr)}
+    g.globalCompositeOperation='source-over'}
   // dissolved chemicals are invisible in real life: colour appears only once the cell can sense them
   const smells=has(player.g,'recept');
-  ctx.globalAlpha=1;
+  g.globalAlpha=1;
   for(const v of vents){const x=wrap(v.x-player.x),y=wrap(v.y-player.y),k=cloudScale(v);if(!k)continue;const{img,E}=cloudRelief(v),r=E*k;
-    if(Math.abs(x)<mx+r&&Math.abs(y)<my+r)ctx.drawImage(img,x-r,y-r,r*2,r*2)}
+    if(Math.abs(x)<mx+r&&Math.abs(y)<my+r)g.drawImage(img,x-r,y-r,r*2,r*2)}
   // what the receptors pick up is laid over the water as strong colour: multiply keeps it rich on the pale field
-  if(smells){ctx.globalCompositeOperation='multiply';
+  if(smells){g.globalCompositeOperation='multiply';
     for(const v of vents){const x=wrap(v.x-player.x),y=wrap(v.y-player.y),k=cloudScale(v);if(!k||Math.abs(x)>mx+v.r||Math.abs(y)>my+v.r)continue;
-      const img=vividPuff(cloudColour(v.type));for(const p of v.puffs){const r=p.r*k;ctx.drawImage(img,x+p.dx*k-r,y+p.dy*k-r,r*2,r*2)}}
-    ctx.globalCompositeOperation='source-over';}
+      const img=vividPuff(cloudColour(v.type));for(const p of v.puffs){const r=p.r*k;g.drawImage(img,x+p.dx*k-r,y+p.dy*k-r,r*2,r*2)}}
+    g.globalCompositeOperation='source-over';}
+  if(fast){ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.drawImage(hazeLayer,0,0,cv.width,cv.height);ctx.restore()}
   if(smells&&!clean){ctx.textAlign='center';ctx.font='12px system-ui';
     const hw=W/2/zoom,hh=H/2/zoom,placed=[];
     for(const v of vents){const x=wrap(v.x-player.x),y=wrap(v.y-player.y),k=cloudScale(v);if(!k||Math.abs(x)>mx+v.r||Math.abs(y)>my+v.r)continue;
@@ -2104,16 +2237,17 @@ function renderMicro(t){
   crowded=cells.reduce((n,c)=>n+(Math.abs(wrap(c.x-player.x))<=mx&&Math.abs(wrap(c.y-player.y))<=my?c.g.body.length:0),0)>30;
   for(const c of [...cells.filter(c=>c!==player),player]){
     const x=wrap(c.x-player.x),y=wrap(c.y-player.y);if(Math.abs(x)>mx+c.st.extent||Math.abs(y)>my+c.st.extent)continue;
-    ctx.save();ctx.translate(x,y);ctx.rotate(c.dir);
+    ctx.save();ctx.translate(x,y);ctx.rotate(c.dir);if(c.shrink)ctx.scale(c.shrink,c.shrink);
     if(c.hurt>.4)ctx.translate(rnd(-1.5,1.5),rnd(-1.5,1.5));
     if(c!==player)ctx.translate(Math.sin(t*9+c.phase*5)*.7,Math.cos(t*11+c.phase*3)*.7);
-    wounded(ctx,c,true,()=>microOrganism(ctx,lookNow(c),c.phase,c.pulse,detail));ctx.restore();
+    wounded(ctx,c,true,()=>microOrganism(ctx,lookNow(c),c.phase,c.pulse,detail));meals(ctx,c,true);ctx.restore();
   }
   drawScraps(ctx,true,mx,my);
   // debris where something burst or was released
   for(const b of bursts){const x=wrap(b.x-player.x),y=wrap(b.y-player.y);if(Math.abs(x)>mx||Math.abs(y)>my)continue;
     ctx.globalAlpha=Math.min(1,b.life);circle(ctx,x,y,1.2+b.life*1.4,'rgba(50,54,46,.7)');circle(ctx,x-.6,y-.6,.8,'rgba(250,250,236,.8)')}
   ctx.globalAlpha=1;ctx.restore();
+  lightArrow();
   // camera grain
   if(fast)return;
   grainFill??=ctx.createPattern(grain,'repeat');
@@ -2137,12 +2271,21 @@ function seaBack(){const key=cv.width+'x'+cv.height;if(key===seaKey)return sea;s
 var sunImg=null;
 function sunSprite(){if(sunImg)return sunImg;sunImg=document.createElement('canvas');sunImg.width=sunImg.height=256;const c=sunImg.getContext('2d'),g=c.createRadialGradient(128,128,0,128,128,128);
   g.addColorStop(0,'rgba(255,238,150,.17)');g.addColorStop(.65,'rgba(255,230,130,.09)');g.addColorStop(1,'rgba(255,230,130,0)');c.fillStyle=g;c.fillRect(0,0,256,256);return sunImg}
-var back=null,backKey='';
+var back=null,backKey='',hazeLayer=null;
 function microBack(){const key=W+'x'+H;if(key===backKey)return back;backKey=key;back=document.createElement('canvas');back.width=cv.width;back.height=cv.height;
   const c=back.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);c.fillStyle='#b9bcae';c.fillRect(0,0,W,H);
   const lamp=c.createRadialGradient(W*.46,H*.42,0,W*.5,H*.5,Math.max(W,H)*.72);
   lamp.addColorStop(0,'rgba(232,233,216,.75)');lamp.addColorStop(.6,'rgba(205,208,192,.3)');lamp.addColorStop(1,'rgba(96,104,92,.28)');
   c.fillStyle=lamp;c.fillRect(0,0,W,H);c.fillStyle=c.createPattern(grain,'repeat');c.fillRect(0,0,W,H);return back}
+// with an eyespot: an arrow towards the nearest sunlit water, whenever you are out of it
+function lightArrow(){
+  if(mode!=='play'||clean||!has(player.g,'photo'))return;
+  let best=null,bd=1e9;for(const u of suns){const x=wrap(u.x-player.x),y=wrap(u.y-player.y),d=Math.hypot(x,y)-u.r*.7;if(d<bd){bd=d;best=[x,y]}}
+  if(!best||bd<=0)return;
+  const a=Math.atan2(best[1],best[0]),R=Math.min(W,H)*.28;
+  ctx.save();ctx.setTransform(dpr,0,0,dpr,0,0);ctx.translate(W/2+Math.cos(a)*R,H/2+Math.sin(a)*R);
+  ctx.font='bold 12px system-ui';ctx.textAlign='center';ctx.fillStyle='rgba(20,24,30,.7)';ctx.fillRect(-24,12,48,17);ctx.fillStyle='#ffe58a';ctx.fillText('Light',0,25);
+  ctx.rotate(a);ctx.beginPath();ctx.moveTo(14,0);ctx.lineTo(-8,-10);ctx.lineTo(-3,0);ctx.lineTo(-8,10);ctx.closePath();ctx.strokeStyle='rgba(20,24,30,.8)';ctx.lineWidth=3;ctx.stroke();ctx.fill();ctx.restore()}
 function render(t){
   if(micro&&mode==='play'&&player)return renderMicro(t);
   ctx.setTransform(dpr,0,0,dpr,0,0);
@@ -2185,7 +2328,7 @@ function render(t){
   crowded=cells.reduce((n,c)=>n+(Math.abs(wrap(c.x-player.x))<=mx&&Math.abs(wrap(c.y-player.y))<=my?c.g.body.length:0),0)>30;
   for(const c of [...cells.filter(c=>c!==player),player]){
     const x=wrap(c.x-player.x),y=wrap(c.y-player.y);if(Math.abs(x)>mx+c.st.extent||Math.abs(y)>my+c.st.extent)continue;
-    ctx.save();ctx.translate(x,y);ctx.rotate(c.dir);wounded(ctx,c,false,()=>drawOrganism(ctx,lookNow(c),c.phase,c.pulse,detail));ctx.restore();
+    ctx.save();ctx.translate(x,y);ctx.rotate(c.dir);if(c.shrink)ctx.scale(c.shrink,c.shrink);wounded(ctx,c,false,()=>drawOrganism(ctx,lookNow(c),c.phase,c.pulse,detail));meals(ctx,c,false);ctx.restore();
     if(c.hurt>.4)circle(ctx,x,y,c.g.size*1.3,'rgba(255,60,90,.35)');
     if(clean)continue; // no health bars or name tags
     if(c.hp<maxHp(c)-1){const w=c.g.size*2;ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(x-w/2,y-c.st.extent-10,w,4);ctx.fillStyle=c.hp>maxHp(c)/2?'#7dffb0':'#ff4d6d';ctx.fillRect(x-w/2,y-c.st.extent-10,w*Math.max(0,c.hp)/maxHp(c),4)}
@@ -2197,6 +2340,7 @@ function render(t){
   drawScraps(ctx,false,mx,my);
   for(const b of bursts)circle(ctx,wrap(b.x-player.x),wrap(b.y-player.y),b.life*3.2,hsl(b.h,100,70,Math.min(1,b.life)));
   ctx.globalCompositeOperation='source-over';
+  lightArrow();
 }
 let hudT=0;
 function hud(){
@@ -2220,16 +2364,32 @@ function hud(){
   $('stick').textContent=hurtBody?'Regrow cell (F)':`${whole?'Split whole body':'Split and stick'} (F) · ${price} sugar`;
   $('stick').classList.toggle('hide',!hurtBody&&!player.g.strands.length&&!whole);
   $('stick').disabled=player.energy<(hurtBody?30:price)||player.amino<(whole?SEC_AMINO:2)||(whole&&secOf(player.g)>=MAXSEC);
-  $('typesBtn').classList.toggle('hide',!has(player.g,'spec'));
+  $('typesBtn').classList.toggle('hide',!has(player.g,'spec')&&!player.g.sym?.length);
   $('split').textContent=`Split (Space) · ${sisterCost()} sugar`;
   $('split').disabled=player.energy<sisterCost()||player.amino<2||sisters().length>=5||crowdedOut(player.g);
   const living=species.filter(s=>s.count).sort((a,b)=>b.count-a.count);
   $('species').replaceChildren(Object.assign(document.createElement('div'),{textContent:`Living species: ${living.length}`}),...living.slice(0,12).map(s=>{
     const d=document.createElement('div');d.className='sp';d.innerHTML=`<i class="dot"></i><span></span><b>${s.count}</b>`;
     d.firstChild.style.background=tone1(s.genome)(85,62);d.children[1].textContent=s.name+(s.id===player.sp?' (you)':'');return d}));
+  drawMap();
+}
+/* the corner map. Its clouds are hundreds of circles, so they are painted once every two seconds and
+   slid into place in between, and nothing at all is drawn while the map is switched off */
+var mapImg=null,mapAt=0,mapFor=null;
+function drawMap(){
+  if(!opts.map)return;
   const m=$('map').getContext('2d');m.clearRect(0,0,240,240);
   for(const u of suns)circle(m,120+wrap(u.x-player.x)/WORLD*230,120+wrap(u.y-player.y)/WORLD*230,u.r/WORLD*230,'rgba(255,230,130,.16)');
-  for(const v of vents)for(const p of v.puffs)circle(m,120+wrap(v.x+p.dx-player.x)/WORLD*230,120+wrap(v.y+p.dy-player.y)/WORLD*230,p.r*cloudScale(v)/WORLD*230,cloudColour(v.type)+'55');
+  if(!mapImg||mapFor!==vents||performance.now()-mapAt>2000){
+    mapImg??=document.createElement('canvas');mapImg.width=mapImg.height=230;mapFor=vents;mapAt=performance.now();const c=mapImg.getContext('2d');
+    for(const v of vents){const col=cloudColour(v.type)+'55',k=cloudScale(v)/WORLD*230;
+      for(const p of v.puffs){const x=mod(v.x+p.dx)/WORLD*230,y=mod(v.y+p.dy)/WORLD*230,r=p.r*k;
+        for(const ox of x<r?[0,230]:x>230-r?[0,-230]:[0])for(const oy of y<r?[0,230]:y>230-r?[0,-230]:[0])circle(c,x+ox,y+oy,r,col)}}
+  }
+  const ox=((120-player.x/WORLD*230)%230+230)%230,oy=((120-player.y/WORLD*230)%230+230)%230;
+  m.save();m.beginPath();m.rect(5,5,230,230);m.clip();
+  for(const i of[-230,0,230])for(const j of[-230,0,230])m.drawImage(mapImg,ox+i,oy+j);
+  m.restore();
   for(const c of cells)circle(m,120+wrap(c.x-player.x)/WORLD*230,120+wrap(c.y-player.y)/WORLD*230,c===player?7:c.seat!==undefined?7:4,c===player?'#fff':c.seat!==undefined?'#ffd166':tone1(c.g)(90,62));
 }
 /* ---------- tree of life ---------- */
@@ -2279,7 +2439,7 @@ function drawPad(t){
   }
 }
 /* keep the run if the page is updated while open */
-const worldState=()=>({mode:evolving?'play':mode,draft,paint,owned,dna,chem:CHEM_LEVEL,hpv:2,parts:1,vents,suns,foods,gen,time,species,cells:cells.map(c=>({...c,target:null,seek:null,st:undefined,you:c===player}))});
+const worldState=()=>({path:1,mode:evolving?'play':mode,draft,paint,owned,dna,chem:CHEM_LEVEL,hpv:2,parts:1,world:WORLD,vents,suns,foods,gen,time,species,cells:cells.map(c=>({...c,target:null,seek:null,st:undefined,you:c===player}))});
 window.claude?.hot?.snapshot(worldState);
 function restore(d){
   if(d.draft?.body){draft=d.draft;paint=d.paint??paintOf({hue:d.hue??170,hue2:((d.hue??170)+90)%360})}
@@ -2291,6 +2451,11 @@ function restore(d){
     for(const type of CLOUDS)for(let n=vents.filter(v=>v.type===type).length;n<CLOUDS_EACH;n++)vents.push(makeCloud(type,rnd(WORLD),rnd(WORLD)));
     for(const v of vents)v.stock=CLOUD_MAX;
   }
+  if((d.world??3600)<WORLD){
+    const old=d.world??3600,fresh=()=>{let x,y;do{x=rnd(WORLD);y=rnd(WORLD)}while(x<old&&y<old);return[x,y]};
+    for(const type of CLOUDS)for(let n=vents.filter(v=>v.type===type).length;n<CLOUDS_EACH;n++)vents.push(makeCloud(type,...fresh()));
+    for(let i=suns.length;i<16;i++){const[x,y]=fresh();suns.push({x,y,r:rnd(330,500)})}
+  }
   if(!d.parts){
     for(const g of[...d.cells.map(c=>c.g)]){
       const have=[g.cilia?.length&&'p_cilia',g.paddles?.length&&'p_paddle',g.paddles?.length&&'p_cilia',g.spikes?.length&&'p_spike',(g.strands?.length||g.body?.length)&&'p_strand',g.body?.some(b=>b.tube)&&'p_tube'].filter(Boolean);
@@ -2298,8 +2463,19 @@ function restore(d){
     }
     owned=[...new Set([...owned,...(d.cells.find(c=>c.you).g.tech||[])])];
   }
-  cells=d.cells.map(c=>({...c,seat:undefined,away:false,st:stats(c.g),life:c.you?LIFE:c.life,hp:d.hpv?c.hp??maxHp(c):(c.hp??100)/100*maxHp(c),safe:2,hurt:0}));player=cells.find(c=>c.you);for(const s of species)s.count=cells.filter(c=>c.sp===s.id).length;
-  foods=d.foods||Array.from({length:800},()=>makeFood());mode='play';$('menu').classList.add('hide');$('lab').classList.add('hide');$('hud').classList.remove('hide');
+  if(!d.path){
+    const chain=tech=>{const out=new Set(tech);const add=id=>{const node=nodeOf(id);if(node?.[4].length&&!node[4].some(n=>out.has(n))){out.add(node[4][0]);add(node[4][0])}};
+      [...out].forEach(add);return[...out]};
+    for(const c of d.cells){const g=c.g,had=g.tech||[];
+      g.tech=chain([...new Set([...had.filter(t=>t!=='ff'),...(g.tails?.length?['p_flag']:[]),...(g.organelles?.length?['p_vac']:[]),'p_nucleus'])])}
+    if(owned.includes('ff'))dna+=20;
+    owned=[...new Set([...owned.filter(t=>t!=='ff'),...(d.cells.find(c=>c.you).g.tech||[])])];owned=chain(owned);
+  }
+  cells=d.cells.map(c=>({...c,seat:undefined,away:false,st:stats(c.g),life:c.you?Math.round(LIFE*lifeK(c.g)):c.life,hp:d.hpv?c.hp??maxHp(c):(c.hp??100)/100*maxHp(c),safe:2,hurt:0}));player=cells.find(c=>c.you);for(const s of species)s.count=cells.filter(c=>c.sp===s.id).length;
+  foods=d.foods||Array.from({length:1600},()=>makeFood());
+  if((d.world??3600)<WORLD&&d.foods){const old=d.world??3600;
+    for(let i=0;i<800&&foods.length<MAXFOOD;){const x=rnd(WORLD),y=rnd(WORLD);if(x>=old||y>=old){foods.push(makeFood(undefined,x,y));i++}}}
+  mode='play';$('menu').classList.add('hide');$('lab').classList.add('hide');$('hud').classList.remove('hide');
 }
 
 /* ---------- saved worlds (kept in this browser) ---------- */
@@ -2333,10 +2509,12 @@ async function drawSaves(){
 }
 function openSaves(){armed='';if(mode==='play'){$('tree').classList.add('hide');$('tech').classList.add('hide');paused=true}$('saves').classList.remove('hide');drawSaves()}
 function closeSaves(){$('saves').classList.add('hide');paused=false;backToPause()}
+/* every cell descends from someone's first cell, so older saves lose the ones that just appeared in the water */
+function dropStrangers(){const strange=id=>{for(let s=species[id];s;s=species[s.parent])if(s.kind)return true;return false};cells=cells.filter(c=>c===player||!strange(c.sp))}
 function loadWorld(rec){
   const d=JSON.parse(rec.data);
   evolving=false;stroke=null;keys={};pointer.on=false;bursts=[];scraps=[];
-  fromPause=false;parked=null;restore(d);closeSaves();hud();toast('World loaded.');
+  fromPause=false;parked=null;restore(d);dropStrangers();closeSaves();hud();toast('World loaded.');
 }
 $('closeSaves').onclick=closeSaves;
 const autosave=()=>{if(hasWorld())writeSlot('auto').catch(()=>{})};
@@ -2499,11 +2677,20 @@ async function boot(d){
 }
 if(window.claude?.hot?.ready)window.claude.hot.ready(boot);else boot(window.claude?.hot?.data??{});
 let last=performance.now();
+/* the world always moves at the same speed: a slow frame is made up in several small steps */
+function advance(dt){for(let left=dt;left>1e-4;){const h=Math.min(stepSize,left);update(h);left-=h}}
+/* if the computer cannot keep up, draw at a lower resolution instead of stuttering */
+let slowFor=0;
+function autoQuality(dt){
+  if(opts.half||mode!=='play'||paused){slowFor=0;return}
+  slowFor=fps<42?slowFor+dt:Math.max(0,slowFor-dt);
+  if(slowFor>4&&quality>.55){quality-=.15;slowFor=0;resize();forgetPictures()}
+}
 function frame(now){
   if(opts.half&&now-last<31)return requestAnimationFrame(frame);
-  if(now>last)fps+=(Math.min(60,1000/(now-last))-fps)*.05;const dt=Math.min(.05,(now-last)/1000);last=now;const t=now/1000;
+  if(now>last)fps+=(Math.min(60,1000/(now-last))-fps)*.05;const dt=Math.min(.15,(now-last)/1000);last=now;const t=now/1000;autoQuality(dt);
   if(window.netFrame?.(dt,t));
-  else if(mode==='play'){if(!paused){update(dt);render(t);hudT+=dt;if(hudT>.2){hudT=0;hud()}}}
+  else if(mode==='play'){if(!paused){advance(dt);render(t);hudT+=dt;if(hudT>.2){hudT=0;hud()}}}
   else{render(t);if(mode==='lab')drawPad(t)}
   requestAnimationFrame(frame);
 }
